@@ -1,0 +1,3 @@
+# Anti-discovery crawl restriction while showcase remains private/gated
+User-agent: *
+Disallow: /
