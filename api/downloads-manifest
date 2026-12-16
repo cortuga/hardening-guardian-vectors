@@ -1,8 +1,8 @@
 {
   "win11-bundle": {
     "filename": "Guardian-Desktop-Windows11-v1.zip",
-    "size": 72152,
-    "sha256": "adbeae6aec6a3200b9372faeadea6295eaf0f17d5ae8204db80378ef0743107f"
+    "size": 72153,
+    "sha256": "311337106d956f25caa597842964169422a81a074cac0f42f1234083ee41481c"
   },
   "win11-main": {
     "filename": "Invoke-GuardianHardening.ps1",
@@ -16,8 +16,8 @@
   },
   "posix-bundle": {
     "filename": "Guardian-Desktop-POSIX-Linux-macOS-v1.zip",
-    "size": 33427,
-    "sha256": "ee0ff1080c4be7c02eb3ec3d1cf5d36e136e8e4d5d90c7832d90937754839af9"
+    "size": 33428,
+    "sha256": "85531c4aa9691c169f9ff2e9cceb58aecfec1a848b1fe0c82b030f7776c107df"
   },
   "posix-main": {
     "filename": "guardian-posix-harden.sh",
@@ -61,8 +61,8 @@
   },
   "briefings-bundle": {
     "filename": "Guardian-Leadership-Briefing-Docs-v1.zip",
-    "size": 56146,
-    "sha256": "2f06c995009603ad1fff0c673842eca1ebabfcdf47a3f9c1c1742138235978a8"
+    "size": 56147,
+    "sha256": "98389c44ba204a3372277b1af5fe0e84b07cc37e25c9ab6d8f9d25ab32228781"
   },
   "white-paper": {
     "filename": "USSF-Cyber-Hygiene-White-Paper.md",
