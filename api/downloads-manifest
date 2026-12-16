@@ -1,0 +1,87 @@
+{
+  "win11-bundle": {
+    "filename": "Guardian-Desktop-Windows11-v1.zip",
+    "size": 72152,
+    "sha256": "adbeae6aec6a3200b9372faeadea6295eaf0f17d5ae8204db80378ef0743107f"
+  },
+  "win11-main": {
+    "filename": "Invoke-GuardianHardening.ps1",
+    "size": 12745,
+    "sha256": "e0d3f78bb776eecf2b4a644584c8a7daadc5ab36898fec94ae8e208eeea7ccc0"
+  },
+  "win11-rollback": {
+    "filename": "Invoke-GuardianRollback.ps1",
+    "size": 5706,
+    "sha256": "d41b5a5b1e3aa50007e16a6ba14788df68e09f661bbedb5a4d57565849315168"
+  },
+  "posix-bundle": {
+    "filename": "Guardian-Desktop-POSIX-Linux-macOS-v1.zip",
+    "size": 33427,
+    "sha256": "ee0ff1080c4be7c02eb3ec3d1cf5d36e136e8e4d5d90c7832d90937754839af9"
+  },
+  "posix-main": {
+    "filename": "guardian-posix-harden.sh",
+    "size": 6067,
+    "sha256": "791668862a8218a36e0425ae4464851e10e0fe4b881a4ee87d6dd55687d861fa"
+  },
+  "posix-rollback": {
+    "filename": "guardian-posix-rollback.sh",
+    "size": 2748,
+    "sha256": "8e08e96d49dadff3c88827377ef3bb4fdb942db0f4499242ccf7c9b606342916"
+  },
+  "ios-dns-profile": {
+    "filename": "guardian-encrypted-dns.mobileconfig",
+    "size": 2321,
+    "sha256": "803fd8e8c4c1f3000309bf06363109bfe47b3fce670b6c7866ebd9aa2905fa54"
+  },
+  "ios-playbook": {
+    "filename": "iOS-Hardening-Playbook.md",
+    "size": 7537,
+    "sha256": "a87a1a57e3548ddb24c2867d0dc536826138da1f2577c684c9c844832dee03b4"
+  },
+  "android-playbook": {
+    "filename": "Android-Hardening-Playbook.md",
+    "size": 7867,
+    "sha256": "59f7b1bf3d68b1cd78b514d4ea378cab6c8fe2f5cf17090a14ba4f3288ddffda"
+  },
+  "android-audit": {
+    "filename": "Invoke-GuardianAndroidAudit.ps1",
+    "size": 20424,
+    "sha256": "46f3a3d1272f1c6fef815cde44b0f84937390960bf171a912b6ec5368dd9ca54"
+  },
+  "travel-card": {
+    "filename": "Travel-TDY-Quick-Card.md",
+    "size": 5788,
+    "sha256": "8ea3476588889e95e2b862d279ecb8ec0ccf12cb37a4df8ddfc4dad62b450988"
+  },
+  "mobile-pre-tdy": {
+    "filename": "Invoke-GuardianMobilePreTdy.ps1",
+    "size": 58022,
+    "sha256": "6dc4170151b6168e299fe2095364eb55b44048b6162084eff31e363a78f51c81"
+  },
+  "briefings-bundle": {
+    "filename": "Guardian-Leadership-Briefing-Docs-v1.zip",
+    "size": 56146,
+    "sha256": "2f06c995009603ad1fff0c673842eca1ebabfcdf47a3f9c1c1742138235978a8"
+  },
+  "white-paper": {
+    "filename": "USSF-Cyber-Hygiene-White-Paper.md",
+    "size": 54339,
+    "sha256": "dbe6b8e46a4c756f64ec77319aeb741ab905aa85f3c6d8e38d7c04612e4e2b67"
+  },
+  "exec-brief": {
+    "filename": "Executive-Brief-and-Specs.md",
+    "size": 15784,
+    "sha256": "ed1cd9db810581212c777be545d80753338159ea8abf52cfe9db9e826562f36b"
+  },
+  "technical-annex-a": {
+    "filename": "Technical-Annex-Agentic-AI-Threat-Modeling-and-Remediation.md",
+    "size": 24586,
+    "sha256": "48b70ed3d7ddcbef5b3d7f30769f89d76b4d6b895e79b1130c34592dde9a9ebb"
+  },
+  "step-by-step-instructions": {
+    "filename": "Guardian-Release-Kit-README.md",
+    "size": 6965,
+    "sha256": "cd057fac056c0a0208e46e4dd0cccb9ecd25d1f6548f67d8e2bafa22b8e3b52f"
+  }
+}
