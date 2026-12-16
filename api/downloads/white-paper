@@ -1,0 +1,320 @@
+# Personal Endpoint Hardening Framework: U.S. Space Force Cyber Hygiene & Attack Surface Reduction
+
+**Proactive Local Defense, 12-Month Forensic Preservation, and Zero-Day Time-Horizon Imposition Across Personal Windows 11, POSIX (`Linux`/`macOS`), and Mobile (`iOS`/`Android`) Devices**
+
+* **Prepared For:** Formal White Paper Submission to **Senior Master Sergeant Kloeppel**
+* **Scope:** Personal / BYOD Endpoints Only — Modern Windows 11, POSIX.1 (`Linux` & `macOS`), and Smartphones (`iOS` & `Android`) (**Zero** Modification to DoD-Managed NIPR, SIPR, or GFE Workstations)
+* **Classification:** UNCLASSIFIED (Public / Organizational Cyber Hygiene Distribution Ready)
+* **Baseline Alignment:** SANS FOR508 (*Advanced Incident Response, Threat Hunting, and Digital Forensics*) / GIAC GCFA
+
+---
+
+## 1. Executive Summary
+
+### Strategic Objective
+The primary objective of this framework is to systematically raise the defensive security threshold and reduce the exploitable attack surface of **personally owned endpoints** operated by all U.S. Space Force personnel—enlisted Guardians, officers, DoD civilians, and supporting contractors—spanning **modern Windows 11**, **POSIX.1 / Unix-like (`Linux` and `macOS`)**, and **personal smartphones (`iOS` and `Android`)**. Rather than relying on heavy commercial endpoint agents or unrealistic user discipline, the framework deploys lightweight, native operating-system hardening, 12-month forensic preservation, and non-root mobile baselines so personal devices resist initial compromise, block lateral movement, impose high time and operational costs on adversaries attempting to weaponize zero-day exploits, and retain the forensic evidence required for rapid post-incident triage.
+
+> [!IMPORTANT]
+> **Strict Authority & System Boundary:** This framework and its automation suites apply **exclusively to personally owned (BYOD/home) computers and phones**. They do **not** touch, modify, or supersede Department of Defense (DoD)-managed NIPR, SIPR, or Government Furnished Equipment (GFE) workstations governed by DISA STIGs and enterprise Group Policy. Programmatic boundary checks enforce this separation in code before any system change is allowed.
+
+### Target Audience & Progressive Disclosure Framing
+This white paper uses progressive disclosure so Guardians across every mission role can align behind a single verified standard:
+* **Strategic & Operational Leadership:** Summarizes the personal-device pivot threat, zero-day time-horizon imposition, minimal resource overhead, and low-friction unit adoption model without implementation clutter.
+* **Cyber Operators & System Administrators:** Documents the complete, tested **24-control, 5-domain Windows PowerShell 5.1 hardening suite** ([`hardening-suite/`](../hardening-suite/Invoke-GuardianHardening.ps1))—covering Tier 1 (`Standard`) and Tier 2 (`FOR508Full`) profiles, `Desktop` vs. `Laptop` role awareness, exact registry keys, Event Log policies, SHA-256 startup tamper guards, wireless/broadcast/SMB/firewall controls, kernel/LSASS/ASR protections, automated test verification, and deterministic rollback paths.
+
+### Program Lifecycle & Delivery Status
+Designed as an accessible, repeatable, zero-licensing-cost cyber hygiene standard, this suite executes cleanly across diverse Guardian-owned Windows 11 hardware (including older or lower-resource consumer laptops) and is prepared for formal review by **Senior Master Sergeant Kloeppel**.
+
+| Lifecycle Phase | Focus Area | Target Scope | Status & Verified Deliverable |
+| :--- | :--- | :--- | :--- |
+| **Phase 1 (Complete)** | Generalized 24-Control SANS FOR508 / GIAC GCFA Windows 11 Suite | Personal Modern Windows 11 Laptops & Desktops | **Implemented & Verified (`hardening-suite/`)** — Portable PowerShell 5.1 orchestrator (`Standard` & `FOR508Full`, `Desktop`/`Laptop` roles, `Audit`/`DryRun`/`Apply`/`Verify`/`Rollback`, granular [`Invoke-GuardianRollback.ps1`](../hardening-suite/Invoke-GuardianRollback.ps1), **`12/12`** automated test pass) |
+| **Phase 2 (Complete)** | White Paper Submission, Briefings & OS-Segmented Release Kit | All U.S. Space Force Personnel (Enlisted, Officer, Civilian & Contractor) | **Review-Ready Deliverable** — Full paper, [`Technical Annex A`](./annexes/Technical-Annex-Agentic-AI-Threat-Modeling-and-Remediation.md), [`Executive-Brief-and-Specs.md`](../presentation/Executive-Brief-and-Specs.md), 8-slide outline, & OS-segmented Release Kit ([`README.md`](../README.md) + `SHA256SUMS.txt`) for **Senior Master Sergeant Kloeppel** |
+| **Phase 3 V1 (Complete)** | Personal Smartphone (`iOS` & `Android`) Playbooks & Non-Root Audit | Personal Smartphones (iOS 17–18+ & Android 14–16+) | **Implemented & Verified (`mobile-playbooks/`)** — 16 NSA-aligned controls ([`MOBILE-CONTROL-MATRIX.md`](../mobile-playbooks/MOBILE-CONTROL-MATRIX.md)), printable iOS/Android/TDY playbooks, Quad9 DoH `.mobileconfig`, strict `STRICT_READ_ONLY_NON_ROOT` `adb` auditor, & **`8/8`** automated test pass |
+| **Phase 3 V2 (Complete)** | POSIX.1 / Unix-Like (`Linux` & `macOS`) Suite & Multi-OS Packaging | Personal Linux (POSIX.1/`systemd`) & macOS Laptops/Desktops | **Implemented & Verified (`posix-hardening/`)** — 16 lean controls ([`POSIX-CONTROL-MATRIX.md`](../posix-hardening/POSIX-CONTROL-MATRIX.md)), atomic drop-ins, granular [`guardian-posix-rollback.sh`](../posix-hardening/guardian-posix-rollback.sh), & sandboxed Bash + LF/OPSEC test verification |
+| **Phase 4 (Complete)** | Access-Gated Guardian Showcase Portal & Feedback Loop | All Guardians (Desktop & Mobile Browsers) | **Implemented & Verified ([`website/`](../website/README.md))** — Pure modular static showcase behind permanent `PBKDF2-SHA256` + `AES-256-GCM` gate (`noindex, nofollow`), collapsible `SHA-256` verification badges, 20 posture deep dives, & zero-server `#/feedback` reporting workflow ([`Test-Website.ps1`](../website/tests/Test-Website.ps1) `7/7 PASS`) |
+
+```mermaid
+flowchart LR
+  W11["Windows 11 (24 Controls)"] --> PILLARS["5 Shared Defensive Pillars:
+  1. Forensic Telemetry
+  2. Shell & OS Integrity
+  3. Network, Wi-Fi & Baseband
+  4. Exploit, Credential & Token Defense
+  5. Timeline & Granular Rollback"]
+  POSIX["POSIX Linux & macOS (16 Controls)"] --> PILLARS
+  MOB["Mobile iOS & Android (16 Controls)"] --> PILLARS
+  PILLARS --> OUTCOME["Cost & Time-Horizon Imposition + Minimized Dwell Time"]
+```
+
+---
+
+## 2. Problem Statement
+
+### Asymmetric Cyber Domain & Nearly Unlimited Adversary Zero-Days
+Adversarial state actors and well-resourced threat groups routinely employ artificial intelligence and automated vulnerability discovery to build deep stockpiles of zero-day exploits across network, wireless, authentication, and OS service protocols. The timeframe from vulnerability discovery to automated exploitation has compressed from weeks to hours. More recently, **autonomous, agentic AI penetration-testing frameworks** have begun chaining reconnaissance, protocol exploitation, credential harvesting, and lateral movement end-to-end—compressing attack timelines against unhardened consumer defaults from days to minutes and making lightweight local hardening plus access-gated baseline distribution urgent *(see [Technical Annex A: Threat Modeling Autonomous Agentic AI Frameworks (ARTEX) & Attack-Surface Remediation](./annexes/Technical-Annex-Agentic-AI-Threat-Modeling-and-Remediation.md))*. When an adversary possesses a broad library of protocol-level zero-days, perimeter-only thinking—or assuming an unpatched vulnerability will not exist—fails.
+
+This vulnerability landscape is structurally unavoidable: no programming language, compiler, or modular protocol stack is bug-free. Complex software inevitably accumulates **deep logic defects**, **cross-module emergent flaws**, **protocol state-machine desynchronization / parser differentials ("weird machines")**, **close-to-the-metal undefined-behavior flaws**, and hard-to-replicate non-deterministic corner cases (**Heisenbugs** and **TOCTOU** race conditions). While human reviewers struggle to track sprawling cross-file states and dense specifications in working memory, AI systematically correlates vast documentation, bridges high-level intent with low-level systems semantics, and guides targeted input synthesis to isolate these fringe zero-days at scale *(see [Reference Briefing: Emergent Logic Defects & AI-Accelerated Zero-Day Discovery](./briefings/AI-Zero-Day-Logic-Flaws-Briefing.md))*.
+
+The practical defensive objective on personal endpoints is **cost and time imposition**: raising the local security threshold high enough that adversaries cannot execute commands or deploy AI-accelerated zero-day chains cheaply, reliably, or rapidly. Hardening forces an attacker to expend substantially greater time, complexity, and noisy trial-and-error to break into or traverse each device—**extending the time horizon required to break into personal endpoints, blunting their force-multiplier advantage, and minimizing adversary dwell time (their undetected window inside the system)** by pushing intrusion activity into immediate forensic tripwires.
+
+### Personal Devices as Lowest-Hanging Fruit, Pivot Networks & Force Multipliers
+Because consumer Cyber Hygiene varies widely across any large workforce, unmanaged personal laptops and smartphones represent the lowest-hanging fruit for foreign adversaries targeting military personnel:
+* **Attack-Surface Multiplication:** An unhardened personal device running stock Windows defaults exposes unnecessary listening services, local broadcast and name-resolution protocols (LLMNR, mDNS, NetBIOS, SMB), redundant wireless bindings, legacy NTLM negotiation, insecure guest/anonymous SMB defaults, dormant `RemoteRegistry`, unmonitored vulnerable OEM kernel drivers, and accumulated auto-connecting Wi-Fi profiles.
+* **Staging & Pivot Networks Beyond Exfiltration:** Adversaries do not target personal endpoints solely to steal local files. Once compromised via a protocol zero-day or rogue wireless access point, ordinary laptops and mobile phones can be harnessed as an **expanded staging and pivot network**—turning trusted service-member hardware into a force multiplier across adjacent home, travel, or unit-adjacent networks.
+
+### Tactical Impact on Friendly Operational Forces & Emergency Communications
+The operational risk of compromised personal devices extends well beyond enterprise data loss. In an opening salvo of a conflict or crisis, adversaries weaponizing zero-days against unhardened personal laptops and phones can **degrade, hijack, or sever off-network and emergency communications**—disrupting coordination between Guardians, NCOs, and senior leadership precisely when resilient backup communication channels and unit operational tempo matter most.
+
+### Systemic Exposure Windows in Stock Modern Windows 11
+Stock Windows 11 consumer installations prioritize plug-and-play convenience and legacy compatibility over adversarial resilience:
+* **Short Circular Log Rollover:** Critical Windows Event Logs default to `15–20 MB` circular overwrite (with Task Scheduler operational logging often disabled or undersized), erasing intrusion evidence within hours or days.
+* **Missing Process, Script & Termination Telemetry:** Stock Windows omits command-line arguments from Process Creation events (`4688`), leaves Process Termination (`4689`) and key security subcategories disabled, leaves PowerShell Script Block (`4104`) and Module (`4103`) auditing off, and hard-caps `C:\Windows\Prefetch` at `1,024` files—erasing execution history under heavy daily use.
+* **Permissive Wireless, Broadcast & SMB Defaults:** Cloud account sync repopulates historical open and hidden-SSID Wi-Fi profiles across devices, while enabled LLMNR, mDNS, NetBIOS, legacy NTLMv1 compatibility, insecure SMB guest/anonymous/null-session defaults, and file-sharing bindings over Wi-Fi invite credential poisoning and relay attacks on untrusted networks.
+* **Exposed Credential & Kernel Surfaces:** Unprotected WDigest settings, missing LSA Protection (`RunAsPPL`), unmonitored vulnerable third-party kernel drivers (BYOVD), and unconfigured Attack Surface Reduction (ASR) rules lower the bar for post-exploitation credential dumping and kernel defense evasion.
+* **Browser Session Token Theft, Persistent OAuth Grants & Remote Token Exposure:** Commodity infostealers routinely bypass multi-factor authentication (MFA) by extracting active browser session cookies and long-lived OAuth refresh tokens from personal PCs and mobile apps—while weakened Windows UAC remote token filtering (`LocalAccountTokenFilterPolicy`) exposes elevated local-administrator tokens across untrusted network logons.
+
+### Containment & Resource-Efficiency Imperative
+For unit-wide adoption across all Guardians (enlisted, officer, civilian, and contractor), hardening must deliver deep defensive coverage while **minimizing CPU, RAM, disk, and battery overhead** so scripts operate seamlessly on older or lower-resource consumer laptops without disrupting gaming, software development, or daily personal workflows.
+
+---
+
+## 3. Technical Architecture: Generalized 24-Control Portable Suite (`hardening-suite/`)
+
+### 3.1 Architecture, Portability & Safety Guardrails
+Translating **SANS FOR508 / GIAC GCFA** incident-response and threat-hunting practices from reactive triage into proactive consumer hygiene, the Phase 1 engineering deliverable generalizes prior single-machine prototypes into a unified, portable **24-control, 5-domain PowerShell 5.1 hardening suite**:
+
+* **Zero Third-Party Dependencies & Low Overhead:** Written strictly in native **64-bit Windows PowerShell 5.1** (`Set-StrictMode -Version Latest`) invoking built-in OS tools (`wevtutil.exe`, `auditpol.exe`, `icacls.exe`, `netsh.exe`, `fsutil.exe`, `w32tm.exe`, Task Scheduler, Windows Defender Firewall, Microsoft Defender cmdlets). There are **zero** background memory-resident commercial agents, **zero** licensing fees, and negligible runtime overhead (a once-daily `03:15 AM` compression sweep yielding `~1–3 GB/year` compressed in `Standard` mode or `~2–6 GB/year` in `FOR508Full` with optional Sysmon).
+* **Modular Layout:** Controlled by a single entry point ([`Invoke-GuardianHardening.ps1`](../hardening-suite/Invoke-GuardianHardening.ps1)) backed by a shared core library ([`lib/Common.ps1`](../hardening-suite/lib/Common.ps1)), declarative JSON profiles ([`Standard.json`](../hardening-suite/profiles/Standard.json) and [`FOR508Full.json`](../hardening-suite/profiles/FOR508Full.json)), five domain modules (`01-Logging.ps1` .. `05-ForensicReadiness.ps1`), an optional low-noise Sysmon configuration ([`sysmon-guardian.xml`](../hardening-suite/configs/sysmon-guardian.xml)), and a self-contained test suite ([`Test-GuardianSuite.ps1`](../hardening-suite/tests/Test-GuardianSuite.ps1)).
+* **Safe-by-Default Execution Modes (`-Mode`):**
+  * `Audit` *(Default — Read-Only)*: Evaluates live posture against all 24 controls and emits structured JSON and Markdown scorecards without altering OS state.
+  * `DryRun`: Simulates intended changes and reports `WOULD_APPLY` items, edition gates, and caveats prior to mutation.
+  * `Apply`: Captures exact pre-change JSON state snapshots (distinguishing *"key/value absent"* from *"explicit prior value"*) and per-profile DPAPI-encrypted Wi-Fi XML exports before idempotent enforcement.
+  * `Verify`: Post-apply regression audit confirming health across logs, scheduled tasks, bindings, registry flags, and SHA-256 shell baselines.
+  * `Rollback`: Cleanly restores prior OS state from timestamped snapshots while preserving 12-month forensic archives (`-RemoveArchives` required to delete) and skipping legacy insecure Wi-Fi profile re-import by default.
+* **Two Selectable Profiles (`-Profile`):**
+  * `Standard` (**Tier 1 — All Guardians**): High-impact, friction-free controls designed for broad adoption across every Guardian without breaking consumer home file sharing, gaming, or dev tools.
+  * `FOR508Full` (**Tier 2 — Cyber / Technical Operators**): Extends `Standard` with 5 additional AutoBackup channels, Process Termination (`4689`) and 9 expanded `auditpol` subcategories, mandatory SMB signing, firewall drop logging, LSASS `RunAsPPL` + WDigest off, optional Sysmon, and deep artifact readiness audits (`USN`, `VSS`, `SRUM`, `Amcache`).
+* **Automatic Chassis & Storage Portability:**
+  * **Device Role (`-DeviceRole Auto | Desktop | Laptop`):** Inspects SMBIOS chassis types (`Win32_SystemEnclosure`) and battery presence (`Win32_Battery`) to distinguish wired desktops from mobile laptops cleanly (overridable via parameter).
+  * **Secondary-to-Single-Drive Fallback:** Targets `<SecondaryDrive>:\DFIR-Archive` (preferring fixed `D:\`) when a non-OS fixed disk exists, automatically falling back to an ACL-locked OS path (`C:\ProgramData\Guardian-DFIR\Archive`) on single-drive personal laptops—guarded by a `10 GB` free-space floor.
+* **Programmatic DoD/GFE Boundary Enforcement (`PRE-02`):** `Test-GuardianPersonalBoundary` checks `Win32_ComputerSystem` and `$env:USERDNSDOMAIN`. Military domains (`.mil`, `NIPR`, `SIPR`, `USSF.MIL`, `US.AF.MIL`) are blocked **unconditionally** (`PRE-02`), and Active Directory domain-joined hosts are blocked by default on mutating runs unless `-AllowDomainJoinedLab` is passed explicitly on a personal non-`.mil` lab machine.
+* **Edition & Privilege Awareness (`Home` vs. `Pro / Enterprise`):** Probes `EditionID`/`ProductName` and Administrator elevation status so consumer Windows 11 Home endpoints cleanly report `NOT_APPLICABLE_EDITION` for Pro/Enterprise-only policies (such as full Defender ASR enforcement) and unprivileged read-only runs report `SKIP_NEEDS_ADMIN` rather than false failures.
+* **Platform Boundary Note on Mobile Devices:** Because non-rooted smartphones enforce strict cellular, Wi-Fi/BLE, and app sandboxes with tighter battery constraints, **mobile devices are intentionally separated into dedicated OS-specific playbooks** (Phase 3) rather than forcing Windows logic onto incompatible mobile architectures.
+
+---
+
+### 3.2 Pillar 1 — Forensic Telemetry & 12-Month Artifact Preservation (`LOG-01` .. `LOG-09`)
+
+**Why We Built It:** Adversaries exploiting a zero-day rely on stock Windows's narrow retention window to age out evidence of initial access, staging, and persistence before suspicious activity is investigated. Expanding telemetry in native `AutoBackup` mode paired with a compressed 12-month archive eliminates evidence blind spots while keeping live `.evtx` files fast and disk usage modest on weaker laptops.
+
+* **`LOG-01` (Tier 1 — Core 6 Event Log Channels in Native AutoBackup):** Configures 6 high-signal channels with `.NET EventLogConfiguration` (`wevtutil.exe` fallback, avoiding invalid `/e:true` errors on active classic channels) using **"Archive the log when full" (`AutoBackup`)** instead of giant multi-gigabyte active `.evtx` files:
+  * `Security` (`256 MB`), `Microsoft-Windows-PowerShell/Operational` (`128 MB`), `System` (`128 MB`), `Application` (`128 MB`), `Microsoft-Windows-TaskScheduler/Operational` (enabled + `128 MB`), and `Microsoft-Windows-WMI-Activity/Operational` (`64 MB`).
+* **`LOG-02` (Tier 2 — Extended 5 DFIR Channels in AutoBackup):** Extends `64 MB` AutoBackup coverage to `Microsoft-Windows-Windows Defender/Operational` (AV/ASR triggers), `Microsoft-Windows-CodeIntegrity/Operational` (unsigned/blocked driver events `3033`/`3077`), `Microsoft-Windows-Bits-Client/Operational` (`59`/`60` BITS staging), `Microsoft-Windows-TerminalServices-LocalSessionManager/Operational` (`21`–`25` interactive/RDP hops), and `Microsoft-Windows-Windows Firewall With Advanced Security/Firewall` (rule/drop correlation).
+* **`LOG-03` (Tier 1 — ACL-Locked 12-Month Compressed Archive Worker):** Creates `EventLogs\YYYY-MM\`, `Prefetch\YYYY-MM\`, and `Logs\` outside user and cloud-sync folders, strips NTFS inheritance via `icacls.exe /inheritance:r`, and locks permissions exclusively to locale-independent well-known SIDs (`*S-1-5-18` `SYSTEM` and `*S-1-5-32-544` `Administrators`). A `SYSTEM` Scheduled Task (`Guardian-DFIR-Archive-12Mo`, daily at `03:15 AM`, battery-safe, `StartWhenAvailable`) runs `C:\ProgramData\Guardian-DFIR\Invoke-GuardianArchive.ps1` to compress rolled `Archive-*.evtx` files into `.zip` archives (~85–95% reduction, deleting raw files only after non-empty zip verification), prune archives older than `365` days, and abort safely if volume free space drops below `10 GB`.
+* **`LOG-04` (Tier 1 — Windows Prefetch Verification & Daily Delta-Archiving):** Windows 10 and Windows 11 hard-cap `C:\Windows\Prefetch\` at **`1,024` `.pf` files**—no registry setting raises that OS ceiling. `LOG-04` verifies `EnablePrefetcher = 3` and `SysMain` (`Automatic`/`Running`), while the daily `LOG-03` worker hashes and tracks `prefetch-manifest.json` to copy new or updated `.pf` files into monthly `.zip` snapshots (`PECmd`-ready) **before** Windows's `1,024`-file rotation evicts proof of execution.
+* **`LOG-05` (Tier 1 — Process Creation `4688` + Full Command Lines):** Enables Process Creation (`Success` and `Failure`) via canonical locale-independent `auditpol` GUID `{0CCE922B-69AE-11D9-BED3-505054503030}` and enforces `ProcessCreationIncludeCmdLine_Enabled = 1`. Exposes Living-off-the-Land binaries (`powershell.exe`, `cmd.exe`, `rundll32.exe`, `mshta.exe`, `certutil.exe`), encoded arguments, creator process lineage, and token elevation across unlimited log history.
+* **`LOG-06` (Tier 2 — Process Termination `4689` & Expanded `auditpol` GUID Subcategories):** Adds Process Termination (`{0CCE922C-69AE-11D9-BED3-505054503030}`, essential for exact process runtime/dwell reconstruction) plus **9 additional GUID subcategories**: Logon (`4624`/`4625`), Logoff (`4634`), Special Logon (`4672`), Credential Validation (`4776`), User Account Management (`4720`–`4738`), Security Group Management (`4728`–`4735`), Audit Policy Change (`4719` anti-forensics), Security System Extension (`4697` service/driver loads), and Removable Storage (`4663`).
+* **`LOG-07` (Tier 1) & `LOG-08` (Opt-In — PowerShell `4104`/`4103` & Deliberate Transcription Policy):** `LOG-07` enables Script Block Logging (`4104`, capturing **de-obfuscated** in-memory code before execution) and wildcard Module Logging (`4103`, `*`). Conversely, `LOG-08` keeps PowerShell Transcription **OFF by default**, activating only via explicit `-EnableTranscription` into an ACL-locked archive subfolder so Guardians never accidentally dump pasted passwords or API tokens to plaintext files on disk.
+* **`LOG-09` (Tier 2 / Opt-In `-InstallSysmon` — Low-Noise Sysinternals Sysmon):** Supports verifying or installing 64-bit Sysmon using [`configs/sysmon-guardian.xml`](../hardening-suite/configs/sysmon-guardian.xml) (`Schema 4.90`, `sha256,IMPHASH`, `256 MB` AutoBackup) covering high-signal FOR508 events (`1` ProcessCreate, `3` LOLBin/user-path NetworkConnect, `6` non-Microsoft DriverLoad, `7` temp/user-path ImageLoad, `8` CreateRemoteThread, `10` LSASS ProcessAccess, `11` startup/script FileCreate, `12–14` Run/LSA/Services RegistryEvent, `19–21` WMI Persistence, `22` script/user-path DnsQuery). Strictly installs from a **locally staged** `Sysmon64.exe` binary (refusing unverified auto-downloads) to uphold supply-chain safety.
+
+---
+
+### 3.3 Pillar 2 — Shell Startup Integrity & Persistence Containment (`PER-01` .. `PER-02`)
+
+**Why We Built It:** Shell startup profiles (`$PROFILE` inside OneDrive-synced `Documents`, or Git Bash startup scripts) are trivial user-writable persistence targets requiring zero privilege escalation.
+
+* **`PER-01` (Tier 1 — Execution Policy `RemoteSigned`):** Tightens `LocalMachine` policy to `RemoteSigned`, blocking unsigned scripts carrying Mark-of-the-Web (`Zone.Identifier`) without impeding local scripting or developer workflows (`AllSigned` friction avoided).
+* **`PER-02` (Tier 1 — Portable Schema v2 SHA-256 Pre-Flight Guard):** Deploys `$PSHOME\profile.ps1` (`AllUsersAllHosts` inside `System32`), `$PSHOME\profile-hash.json`, and `$PSHOME\Update-ProfileHash.ps1`. Because `AllUsersAllHosts` executes prior to user profiles, it dynamically resolves any Guardian's `-TargetUser` paths (including OneDrive-redirected `Documents`), verifies SHA-256 hashes across PowerShell `$PROFILE` and Git Bash (`bash.bashrc`, `.bashrc`, `.bash_profile`), and flags unexpected shadow files (`profile.ps1`, `.bashrc`, `.bash_profile`). Authoritative hashes live strictly inside Admin-protected `System32`, preventing non-elevated malware from self-approving backdoors.
+
+---
+
+### 3.4 Pillar 3 — Wireless (Wi-Fi), Local Protocol, SMB & Firewall Hardening (`NET-01` .. `NET-06`)
+
+**Why We Built It:** Personal endpoints travel across airports, hotels, coffee shops, and shared residential subnets where link-local broadcast poisoning, legacy NTLM downgrade, rogue AP auto-association, anonymous SMB enumeration, and exposed host bindings enable zero-click or low-friction network compromise. All wireless parsing uses **UTF-8 (`65001`) console wrapping** and **direct `Wlansvc` XML `<name>` inspection** to eliminate Windows 11 Build `26300` CP437 Unicode SSID truncation and per-profile export collisions.
+
+* **`NET-01` (Tier 1 — Role-Aware Wi-Fi Hygiene & DPAPI Backup):** Exports encrypted per-profile XML backups (zero plaintext passphrases) before cleanup, enforces global `WlanSvc` flags (`allowexplicitcreds=no`, `createalluserprofile=no`, `hostednetwork=disallow`, `blockednetworks=hide`, `randomization=yes`), and protects active connectivity if Ethernet is offline:
+  * **`Desktop` Role:** Deletes non-allow-listed (`-KeepWifiProfiles`) profiles, applies explicit SSID allow filters plus `denyall` (`infrastructure` & `adhoc`), and disables the Wi-Fi NIC once wired Ethernet is confirmed `Up`.
+  * **`Laptop` Role:** Purges open (`open`/`none`) and hidden-SSID (`nonBroadcast=true`) profiles to stop Evil Twin / Karma auto-association and probe leaks, sets preserved SSIDs to `ConnectionMode=manual`, `autoSwitch=no`, and `Randomization=daily` MAC rotation, and keeps travel Wi-Fi usable.
+* **`NET-02` (Tier 1 — Wi-Fi-Only Lateral/Discovery Binding Isolation & Wake Hardening):** Unbinds `ms_server` (File & Printer Sharing), `ms_msclient` (Client for Microsoft Networks), `vmware_bridge`, `ms_lldp`, `ms_lltdio`, and `ms_rspndr` exclusively on the Wi-Fi adapter while disabling `*WakeOnMagicPacket`, `*WakeOnPattern`, and `MCCSup`. Wired Ethernet and local VMware virtual adapters remain untouched.
+* **`NET-03` (Tier 1 — Broadcast Name-Resolution Poisoning Mitigation):** Disables **LLMNR** (`EnableMulticast = 0`), **mDNS** (`EnableMDNS = 0`), and **NetBIOS over TCP/IP** (`NetbiosOptions = 2` across all wireless adapter GUIDs, including non-present/ghost NIC entries), neutralizing **Responder / Inveigh** local credential relay triggers.
+* **`NET-04` (Tier 1 Auth/SMB + Tier 2 Mandatory Signing):**
+  * **Tier 1 (`Standard`):** Enforces **NTLMv2 only** (`LmCompatibilityLevel = 5`, refusing LM/NTLMv1 downgrades), disables insecure SMB guest logons (`AllowInsecureGuestAuth = 0`, eliminating `SMBClient` Event `31018` MiTM risk), disables **SMBv1** (`SMB1 = 0` + `Set-SmbServerConfiguration -EnableSMB1Protocol $false`), and restricts **anonymous/null-session SMB enumeration** (`RestrictAnonymous = 1`, `RestrictNullSessAccess = 1`—zero legitimate need on modern personal Windows shares).
+  * **Tier 2 (`FOR508Full`):** Adds mandatory SMB Server & Client signing (`RequireSecuritySignature = 1`), deliberately placed in Tier 2 so older consumer NAS appliances on general Guardian home LANs do not lose share connectivity unexpectedly.
+* **`NET-05` (Tier 1 Profiles + Tier 2 Drop Logging):** Enforces Windows Defender Firewall `Enabled = True` and `DefaultInboundAction = Block` across **`Public`, `Private`, and `Domain`** profiles (preventing exposure even when a user accidentally marks a travel network as "Private"); Tier 2 enables blocked-packet logging (`LogBlocked = True`, `16,384 KB`).
+* **`NET-06` (Tier 1 — Remote Surface Reduction):** Disables `RemoteRegistry` (`Disabled`/`Stopped`) and audits RDP (`fDenyTSConnections`) and `WinRM` state so dormant remote-administration paths cannot serve as quiet lateral entry points.
+
+---
+
+### 3.5 Pillar 4 — Exploit, Kernel & Credential Surface Hardening (`EXP-01` .. `EXP-05`)
+
+**Why We Built It:** Even if an adversary gains initial user-mode execution via a browser or document bug, raising the barrier around kernel drivers, `lsass.exe` memory, script interpreters, and credential caches forces noisy privilege/evasion attempts that surface in `LOG-01`..`LOG-09`.
+
+* **`EXP-01` (Tier 1 — VBS/HVCI Audit, Vulnerable Driver Blocklist & BYOVD Inventory):** Queries Virtualization-Based Security and Hypervisor-Protected Code Integrity (`Win32_DeviceGuard`), enforces `VulnerableDriverBlocklistEnable = 1` (`HKLM:\SYSTEM\CurrentControlSet\Control\CI\Config`), and scans running `Win32_SystemDriver` modules against common BYOVD/LOLDrivers hardware I/O families (`WinRing0`, `CtiIo`, `MsIo`, `gdrv`, `RTCore`, `DBUtil`, `iqvw64`, `AsIO`, `ATSZIO`, `Phymem`, `HwRwDrv`)—surfacing advisory warnings cleanly without crashing legitimate motherboard/fan utilities.
+* **`EXP-02` (Tier 2 — Reversible LSASS `RunAsPPL` & WDigest Hardening):** Enables LSA Protection (`RunAsPPL = 2`, protecting `lsass.exe` without permanent UEFI variable lock so `-Mode Rollback` remains 100% clean, while accepting existing `1` or `2` as compliant) and explicitly sets `WDigest\UseLogonCredential = 0` to block cleartext credential caching in memory.
+* **`EXP-03` (Tier 1 — Microsoft Defender Core Shields, PUA & Network Protection):** Verifies active Real-Time Protection, Behavior Monitoring, and IOAV scanning; enforces `PUAProtection = 1` (Potentially Unwanted Applications) and `EnableNetworkProtection = Enabled` (blocking known C2/malicious destinations on supported editions, gracefully noting third-party AV/EDR or Windows Home constraints).
+* **`EXP-04` (Tier 1 Audit / Tier 2 Opt-In Block — Defender Attack Surface Reduction Rules):** Configures **6 verified Microsoft ASR rules** initially in **Audit Mode** (writing visibility to `Defender/Operational` `1121`/`1122` with zero user breakage), with explicit opt-in **`-PromoteAsrToBlock`** enforcement:
+  1. Block credential stealing from `lsass.exe` (`9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2`)
+  2. Block persistence through WMI event subscription (`e6db77e5-3df2-4cf1-b95a-636979351e5b`)
+  3. Block execution of potentially obfuscated scripts (`5beb7efe-fd9a-4556-801d-275e5ffc04cc`)
+  4. Block JS/VBS from launching downloaded executable content (`d3e037e1-3eb8-44c8-a917-57927947596d`)
+  5. Block Adobe Reader from creating child processes (`7674ba52-37eb-4a4f-a9a1-f0f9a1619a2c`)
+  6. Block all Office applications from creating child processes (`d4f940ab-401b-4efc-aadc-ad5f3c50688a`)
+  *(On Windows 11 Home, where enterprise ASR policy is unsupported by the OS, `EXP-04` reports `NOT_APPLICABLE_EDITION` rather than emitting false errors; rollback surgically removes only the 6 suite-managed GUIDs and restores prior values.)*
+* **`EXP-05` (Tier 1 Audit — Platform Readiness Checklist):** Non-destructively audits UAC (`EnableLUA`, `ConsentPromptBehaviorAdmin`), Smart App Control (`VerifiedAndReputablePolicyState`), Defender Tamper Protection, and BitLocker / Device Encryption readiness.
+
+> [!TIP]
+> **Credential, Session Token & OAuth Hygiene Guidance:**
+> * **Zero Embedded Framework Tokens:** Neither the hardening suites nor the static showcase portal store or transmit backend API keys or authentication tokens—all script execution and feedback drafting stays strictly local.
+> * **Windows UAC Remote Token Filtering:** Preserve the default Windows boundary (`LocalAccountTokenFilterPolicy = 0` or absent) so remote network logons authenticating with a local administrator account receive a filtered standard token rather than a full administrative token—reinforcing `EXP-02` (`RunAsPPL = 2`) and `EXP-04` ASR rules.
+> * **Session-Token & Persistent OAuth Defense (PC & Mobile):** Pair endpoint hardening (`LOG-08` transcription-off default, `EXP-02`, `EXP-04`, and mobile `MOB-11`/`MOB-13`) with user-side session hygiene: prefer hardware-backed passkeys or token-bound sessions where supported, avoid persistent *"Stay signed in"* sessions on sensitive web accounts, and periodically review and revoke stale third-party OAuth app grants across personal email, cloud, and mobile accounts.
+
+---
+
+### 3.6 Pillar 5 — Forensic Readiness & Timeline Integrity (`FOR-01` .. `FOR-02`)
+
+**Why We Built It:** Accurate timeline correlation across `.evtx` logs, Prefetch, and network artifacts depends on synchronized clocks and intact OS triage databases.
+
+* **`FOR-01` (Tier 1 — NTP Timeline Sync Audit):** Verifies `W32Time` is running and queries `w32tm.exe /query /status` for valid Stratum and zero leap-indicator skew (triggering `/resync /nowait` during `-Mode Apply`).
+* **`FOR-02` (Tier 2 — Deep DFIR Artifact Health Audit):** Read-only check verifying active NTFS USN Journal (`fsutil usn queryjournal`), Volume Shadow Copies (`Win32_ShadowCopy`), System Resource Usage Monitor (`System32\sru\SRUDB.dat`), and `AppCompat\Programs\Amcache.hve`.
+
+---
+
+### 3.7 Verification, Automated Testing & Empirical Windows 11 Validation
+
+To ensure the generalized suite behaves safely before touching any Guardian's endpoint, all 24 controls and orchestration safety rails were validated using the self-contained non-destructive test harness ([`Test-GuardianSuite.ps1`](../hardening-suite/tests/Test-GuardianSuite.ps1)) and live read-only Windows 11 Build `26300` profiling:
+
+* **Automated Test Runner (`12 / 12 PASSED`):**
+  1. **AST Syntax Validation:** Zero PowerShell 5.1 parser errors across every `.ps1` script in `hardening-suite/`.
+  2. **Schema & GUID Integrity:** Validated JSON structure, `RestrictAnonymousSmb = true`, 6 Core Event Logs, and RFC GUID format across all `auditpol` and Defender ASR definitions in `Standard.json` and `FOR508Full.json`.
+  3. **Sysmon Schema `4.90` XML Validation:** Verified well-formed filtering rules across all configured Event ID groups.
+  4. **OPSEC Leak Scan (`0` Hits):** Verified zero personal workstation hostnames, usernames, local paths, SSIDs, or MAC addresses exist anywhere inside the generalized suite.
+  5. **Boundary & Rollback Unit Tests:** Verified `.mil` unconditional block, AD domain block/lab-flag behavior, exact registry snapshot/restore round-trip on an isolated `HKCU` test key (deleting newly created empty keys on rollback while restoring exact prior `DWord` values), and UTF-8 native wrapper handling.
+  6. **Granular Rollback & Anti-Brick Contract Tests:** Verified [`Invoke-GuardianRollback.ps1`](../hardening-suite/Invoke-GuardianRollback.ps1) non-destructive `-PreviewOnly` scoping (`All`, `Tier1Only`, `Tier2Only`, per-module) and confirmed zero destructive UEFI/boot/partition commands (`RunAsPPL = 2` reversible contract).
+  7. **End-to-End Read-Only Smoke Tests (`Standard` Audit + `FOR508Full` Laptop DryRun + Non-Elevated Apply Gate):** Verified all **27 check items** (`PRE-01`..`PRE-03` + 24 controls) complete cleanly with **`0` errors**, accurate `-DeviceRole Laptop` override behavior, and clean blocking when `-Mode Apply` is invoked without Administrator privileges.
+* **Empirical Windows 11 Engineering Lessons Captured in Code:**
+  * **Windows 11 Prefetch `1,024`-File Ceiling:** Solved permanently via `LOG-03`/`LOG-04` daily `.pf` delta-archiving (`prefetch-manifest.json`) rather than unsupported registry edits.
+  * **Build `26300` `netsh` CP437 Unicode & Bulk Export Bugs:** Under legacy console encodings, curly apostrophes and Unicode SSIDs corrupt `netsh wlan` output, and bulk export overwrites `Wi-Fi.xml`. Wrapping native tools in UTF-8 (`65001`), reading raw `Wlansvc` profile XML `<name>` tags, and exporting per-profile guarantees zero missed wireless profiles.
+  * **Disabled Wireless NICs (`Status = Not Present`):** Hardened desktops often disable Wi-Fi radios; `Get-GuardianWifiAdapters` still inspects bindings, filters, and settings accurately even when the interface is offline.
+  * **Windows 11 Home & Non-Admin Guardrails:** On Windows 11 Home (`Core`), Network Protection/ASR policy gaps and non-admin Defender exclusion sentinel strings (`"Must be an administrator"`) are handled cleanly without generating false alerts or crashing compliance scoring.
+
+---
+
+### 3.8 Complete 24-Control Quick-Reference Matrix
+
+| ID | Tier | Domain | Key Mechanism / Setting | Defensive & Forensic Rationale |
+| :--- | :--- | :--- | :--- | :--- |
+| **`LOG-01`** | Tier 1 | Logging | 6 core logs in Native AutoBackup (`Security` 256 MB; `PS`, `Sys`, `App`, `Task` 128 MB; `WMI` 64 MB) | Eliminates fast circular overwrite while keeping Event Viewer snappy |
+| **`LOG-02`** | Tier 2 | Logging | 5 extended 64 MB AutoBackup channels (`Defender`, `CodeIntegrity`, `BITS`, `TS-LSM`, `Firewall`) | Captures driver blocks, BITS downloads, interactive/RDP hops, & FW drops |
+| **`LOG-03`** | Tier 1 | Logging | Secondary-or-`ProgramData` archive, `*S-1-5-18`/`544` ACLs, daily `03:15` `.zip` worker, `365d`/`10 GB` floor | Tamper-resistant 12-month `.evtx` retention at ~1–3 GB/yr (safe on small SSDs) |
+| **`LOG-04`** | Tier 1 | Logging | `EnablePrefetcher=3`, `SysMain` Running, daily `.pf` delta-archive (`prefetch-manifest.json`) | Preserves program execution history past Windows's hard `1,024`-file ceiling |
+| **`LOG-05`** | Tier 1 | Logging | `4688` Process Creation (`{0CCE922B-...}`) + `ProcessCreationIncludeCmdLine_Enabled=1` | Exposes LOLBins, encoded payloads, and parent-child lineage |
+| **`LOG-06`** | Tier 2 | Logging | `4689` Process Termination + 9 expanded `auditpol` GUID subcategories (Logon, `4672`, `4719`, `4697`, USB) | Closes dwell-time, account creation, audit-tampering, & driver-load gaps |
+| **`LOG-07`** | Tier 1 | Logging | PowerShell Script Block (`4104=1`) + Module Logging (`4103=1`, `*`) | Captures de-obfuscated in-memory PowerShell code |
+| **`LOG-08`** | Opt-In | Logging | PowerShell Transcription OFF by default (`-EnableTranscription` -> ACL-locked dir) | Prevents accidentally writing pasted API keys/passwords to plaintext disk logs |
+| **`LOG-09`** | Tier 2 / Opt | Logging | Local staged 64-bit Sysmon + low-noise `sysmon-guardian.xml` (`4.90`) + `256 MB` AutoBackup | Adds process hashes, mapped sockets, injection, FileCreate, & DNS visibility |
+| **`PER-01`** | Tier 1 | Shell Guard | `LocalMachine` Execution Policy = `RemoteSigned` | Blocks unblocked downloaded web scripts while allowing local scripting |
+| **`PER-02`** | Tier 1 | Shell Guard | `$PSHOME\profile.ps1` Schema v2 SHA-256 guard (`$PROFILE`, OneDrive, Git Bash, shadow paths) | Prevents silent shell-startup persistence outside Admin-protected `System32` |
+| **`NET-01`** | Tier 1 | Network/Wi-Fi | UTF-8 WLAN hardening + DPAPI backups (`Desktop` allow/deny/NIC-off vs. `Laptop` manual/daily MAC) | Stops Evil Twin/Karma auto-connect and idle SSID probe leakage |
+| **`NET-02`** | Tier 1 | Network/Wi-Fi | Unbind `ms_server`/`ms_msclient`/`vmware_bridge`/`lldp`/`lltd` + Wake/MCC off on Wi-Fi only | Strips SMB/L2 exposure on wireless links without breaking wired/VM LANs |
+| **`NET-03`** | Tier 1 | Network/Wi-Fi | Disable LLMNR (`EnableMulticast=0`), mDNS (`EnableMDNS=0`), Wi-Fi NetBIOS (`NetbiosOptions=2`) | Neutralizes Responder/Inveigh broadcast credential poisoning on LAN/Wi-Fi |
+| **`NET-04`** | Tier 1 / T2 | Network/Wi-Fi | NTLMv2 (`5`), no guest (`0`), no anon/null SMB (`1`/`1`), no SMBv1 (`0`); T2 SMB Signing (`1`) | Blocks LM/NTLMv1 downgrade, Event `31018` MiTM, anon recon, & relay attacks |
+| **`NET-05`** | Tier 1 / T2 | Network/Wi-Fi | Defender Firewall `Enabled` + `DefaultInboundAction=Block` (`Public`/`Private`/`Domain`) + T2 drops | Drops unsolicited inbound probing across all profiles regardless of network tag |
+| **`NET-06`** | Tier 1 | Network/Wi-Fi | Disable/stop `RemoteRegistry`; read-only audit of RDP (`fDenyTSConnections`) & WinRM | Closes dormant remote-registry access and surfaces unintended remote ports |
+| **`EXP-01`** | Tier 1 | Exploit/Cred | VBS/HVCI audit + `VulnerableDriverBlocklistEnable=1` + running BYOVD OEM driver advisory | Blocks known vulnerable drivers & alerts on risky hardware I/O drivers |
+| **`EXP-02`** | Tier 2 | Exploit/Cred | LSASS `RunAsPPL=2` (no permanent UEFI lock, rollback-safe) + WDigest `UseLogonCredential=0` | Prevents user-mode LSASS credential dumping & cleartext password caching |
+| **`EXP-03`** | Tier 1 | Exploit/Cred | Defender RealTime/Behavior/IOAV shields + `PUAProtection=1` + `EnableNetworkProtection=1` | Blocks potentially unwanted tools and known malicious C2/phishing domains |
+| **`EXP-04`** | T1 Audit/T2 | Exploit/Cred | 6 Microsoft ASR rules staged in `AuditMode` (`-PromoteAsrToBlock` opt-in; Home edition-gated) | Captures/blocks macro, JS/VBS, WMI, & LSASS-theft techniques cleanly |
+| **`EXP-05`** | Tier 1 | Exploit/Cred | Read-only UAC, Smart App Control, Defender Tamper Protection & BitLocker/Device Encryption audit | Surfaces physical/OS boundary gaps in one scorecard |
+| **`FOR-01`** | Tier 1 | Forensics | `W32Time` service + NTP synchronization status audit (`w32tm /query /status`) | Prevents clock skew from corrupting multi-artifact DFIR timelines |
+| **`FOR-02`** | Tier 2 | Forensics | Read-only USN Journal (`fsutil`), VSS Shadows, `SRUDB.dat` (SRUM), & `Amcache.hve` health audit | Verifies core FOR508 execution and filesystem history artifacts exist |
+
+---
+
+## 4. Operational Impact, Guardian Adoption Playbook & Phase 3 Expansion
+
+### Low-Friction Operational Impact
+By packaging SANS FOR508 / GIAC GCFA engineering into an audited, role-aware native PowerShell suite:
+* **Negligible Hardware Penalty:** Zero resident background bloat and ~1–3 GB/year compressed storage footprint (`Standard`) make the baseline viable on aging or budget personal laptops just as cleanly as high-end desktops.
+* **Repeatable Baseline in Minutes:** Eliminates manual Windows Settings click-paths, inconsistent GUI interpretations, and irreversible "tweaker script" damage—replacing them with a human-readable compliance scorecard (`PASS`, `WARN`, `DRIFT`, `SKIP_NEEDS_ADMIN`, `NOT_APPLICABLE_EDITION`).
+
+### Guardian Quick-Start Playbook (Personal / BYOD Windows 11 Only)
+
+> [!CAUTION]
+> Run Steps 1–3 **only** on personally owned Windows 11 hardware. Never run on DoD NIPR, SIPR, or GFE workstations.
+
+1. **Zero-Risk Posture Check (No Admin Needed, Makes Zero Changes):**
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianHardening.ps1
+   ```
+   Defaults to `-Mode Audit -Profile Standard -DeviceRole Auto` and outputs a timestamped JSON and Markdown scorecard showing current drift vs. baseline.
+2. **Apply Hardening (Elevated 64-Bit Windows PowerShell):**
+   * **General Guardians (`Standard` Tier 1 — Specify Trusted Home SSIDs on Desktops):**
+     ```powershell
+     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianHardening.ps1 -Mode Apply -Profile Standard -DeviceRole Auto -KeepWifiProfiles "TrustedHomeSSID"
+     ```
+   * **Cyber / Technical Guardians (`FOR508Full` Tier 2 — Plus Optional Staged Sysmon):**
+     ```powershell
+     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianHardening.ps1 -Mode Apply -Profile FOR508Full -DeviceRole Auto -KeepWifiProfiles "TrustedHomeSSID" -InstallSysmon
+     ```
+3. **Verify or Easily Roll Back (By Module, By Tier, or Full Suite):**
+   ```powershell
+   # 1) Independent post-apply health check
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianHardening.ps1 -Mode Verify -Profile Standard
+
+   # 2) Safe non-elevated preview before undoing anything
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianRollback.ps1 -PreviewOnly -Module NetworkWifi -TierScope Tier2Only
+
+   # 3) Roll back ONLY Tier 2 changes in one module (e.g., revert SMB signing for a legacy consumer NAS while keeping Tier 1 intact)
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianRollback.ps1 -Module NetworkWifi -TierScope Tier2Only
+
+   # 4) Step down ALL Tier 2 (FOR508Full) settings back to Tier 1 Standard across every module
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianRollback.ps1 -TierScope Tier2Only
+
+   # 5) Roll back ALL modules & ALL tiers cleanly to pre-change snapshots (archives preserved unless -RemoveArchives)
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\hardening-suite\Invoke-GuardianRollback.ps1 -TierScope All
+   ```
+
+> [!NOTE]
+> **Anti-Bricking & Non-Destructive Engineering Contract (Windows 11 & Mobile):** Neither suite contains triggers capable of self-rooting, unlocking bootloaders, flashing firmware, permanently locking UEFI variables (`EXP-02` sets `RunAsPPL = 2` instead of UEFI-locked `1`), deleting BitLocker protectors, or touching boot/recovery partitions (`Test-GuardianSuite.ps1` `12/12 PASS`; `Test-MobileSuite.ps1` `8/8 PASS`).
+
+*(Additionally, Guardians should disable **Settings > Accounts > Windows backup > Remember my preferences** so Microsoft Account sync does not quietly re-download legacy public Wi-Fi profiles across personal machines.)*
+
+### Organizational Governance Across the Total Guardian Force
+1. **Voluntary Off-Duty Adoption & Unit Hygiene Clinics:** Squadron cyber operators and NCOs can conduct optional personal-hygiene workshops—walking Guardians across enlisted, officer, civilian, and contractor roles through read-only `-Mode Audit` scorecards, explaining *why* broadcast poisoning and cloud-synced Wi-Fi profiles threaten off-network family/unit comms, and guiding intentional tier selection (`Standard` vs. `FOR508Full`).
+2. **Evidence-Backed Readiness Without Surveillance:** All telemetry logs, Prefetch archives, and optional transcripts stay strictly on the Guardian's **own ACL-locked local device** under their sole control—enabling personal post-incident triage or voluntary DFIR support without invading privacy or mixing personal telemetry onto government networks.
+
+### Phase 3 — Personal Smartphones (`iOS` / `Android` V1 Delivered) & Cross-Platform (`POSIX.1 Linux` / `macOS` V2 Delivered)
+Because non-rooted iOS and Android devices enforce strict OS sandboxing, local shell scripts cannot modify baseband or system policies directly. To close the smartphone half of the personal-device pivot surface cleanly without battery or usability regressions—and with **zero risk of rooting, jailbreaking, bootloader-unlocking, or bricking**—**Phase 3 V1 is delivered and verified under [`mobile-playbooks/`](../mobile-playbooks/MOBILE-CONTROL-MATRIX.md)** (`Test-MobileSuite.ps1` `8/8 PASS`):
+* **Printable 5-Minute Device Playbooks:**
+  * **iOS 17–18+ ([`iOS-Hardening-Playbook.md`](../mobile-playbooks/ios/iOS-Hardening-Playbook.md)):** Weekly power-cycle, Settings-based Bluetooth/Wi-Fi control, Rotating Private Wi-Fi Address, Accessories-while-locked OFF, Stolen Device Protection, optional unsigned Quad9 DoH profile ([`guardian-encrypted-dns.mobileconfig`](../mobile-playbooks/ios/guardian-encrypted-dns.mobileconfig) with `PayloadRemovalDisallowed = false` — explicitly noting **install `.mobileconfig` BEFORE turning on Lockdown Mode**), Tier 2 **Lockdown Mode**, and per-feature/Tier 2 instant undo instructions.
+  * **Android 14–16+ ([`Android-Hardening-Playbook.md`](../mobile-playbooks/android/Android-Hardening-Playbook.md)):** Pixel & Samsung One UI paths for Disable 2G, Private DNS (DoT), Play Protect, Theft/USB protection, Tier 2 **Advanced Protection Mode**, instant UI undo paths, plus an optional strictly read-only temporary PC-side PowerShell auditor ([`Invoke-GuardianAndroidAudit.ps1`](../mobile-playbooks/scripts/Invoke-GuardianAndroidAudit.ps1)) enforcing a runtime `STRICT_READ_ONLY_NON_ROOT` allowlist (rejecting `root`, `fastboot`, `remount`, `settings put`, `pm uninstall`, `reboot`) and prompting users to turn **USB Debugging OFF** immediately after checking posture.
+  * **Travel & TDY Checklist ([`Travel-TDY-Quick-Card.md`](../mobile-playbooks/Travel-TDY-Quick-Card.md)):** 1-page Pre-Departure, In-Transit, and Post-Return hygiene workflow.
+
+#### Personal Smartphone 16-Control Executive Quick-Reference (`mobile-playbooks/`, `MOB-01` .. `MOB-16`)
+
+| Controls | Domain | Tier Scope | Core iOS & Android Actions (Zero Root / Instant UI Undo) |
+| :--- | :--- | :--- | :--- |
+| **`MOB-01`..`04`** | Zero-Click & OS Integrity | Tier 1 / Tier 2 | Weekly full power-cycle; auto OS/store updates + Play Protect (never root/jailbreak); Tier 2 **Lockdown Mode** (iOS) / **Advanced Protection Mode** (Android) |
+| **`MOB-05`..`07`** | Cellular Baseband & Radio | Tier 1 / Tier 2 | Disable **2G** (blocks unencrypted IMSI-catchers/SMS Blasters); idle Bluetooth/NFC off in Settings; AirDrop/Quick Share restricted; strict app location controls |
+| **`MOB-08`..`10`** | Wi-Fi & Encrypted DNS | Tier 1 | Disable open Wi-Fi auto-join; rotating private MAC addresses; **Quad9 DoH `.mobileconfig`** (iOS, installed before Lockdown Mode) / **Private DNS DoT** (Android) |
+| **`MOB-11`..`13`** | Physical, USB & Token Hygiene | Tier 1 | 6+ digit/alphanumeric PIN; short auto-lock; Accessories-while-locked / USB Protection OFF; Stolen Device / Theft Lock; carrier SIM PIN + OAuth app audit |
+| **`MOB-14`..`16`** | Emergency Comms & TDY Audit | Tier 1 / Tier 2 | Patched E2EE emergency comms with Registration Lock PIN; read-only `STRICT_READ_ONLY_NON_ROOT` ADB audit ([`Invoke-GuardianAndroidAudit.ps1`](../mobile-playbooks/scripts/Invoke-GuardianAndroidAudit.ps1)); [`Travel-TDY-Quick-Card.md`](../mobile-playbooks/Travel-TDY-Quick-Card.md) |
+
+* **Phase 3 V2 Complete — POSIX.1 / Unix-Like (`Linux` & `macOS`) Suite ([`posix-hardening/`](../posix-hardening/POSIX-CONTROL-MATRIX.md)):**
+  * **Platform Accuracy & Why Fewer Controls Are Needed:** Separates mobile **iOS** (sandboxed Apple mobile OS) cleanly from desktop/laptop **POSIX.1 Linux** and **Darwin/UNIX 03 macOS**. Because POSIX enforces stronger baseline user-vs.-kernel isolation than stock Windows 11, only **16 lean controls across the same 5 domains** are required ([`POSIX-CONTROL-MATRIX.md`](../posix-hardening/POSIX-CONTROL-MATRIX.md))—preserving desktop usability with zero latency via [`guardian-posix-harden.sh`](../posix-hardening/guardian-posix-harden.sh).
+  * **Non-Bricking & Granular Undo:** Places strictly named atomic `99-guardian-*` drop-ins (zero GRUB/EFI/partition/LUKS/FileVault/SIP mutations); supports `--preview`, `--tier tier2`, and `--module` surgical undo via [`guardian-posix-rollback.sh`](../posix-hardening/guardian-posix-rollback.sh); verified offline in an isolated `--root-dir` sandbox via [`Test-PosixSuite.ps1`](../posix-hardening/tests/Test-PosixSuite.ps1) (`7/7` Bash + `4/4` wrapper PASS, Unix LF endings, `0` OPSEC leaks).
+
+#### POSIX.1 / Unix-Like (`Linux` & `macOS`) 16-Control Executive Quick-Reference (`posix-hardening/`, `PLOG-01` .. `PFOR-02`)
+
+| Controls | Domain | Tier Scope | Core Linux & macOS Drop-In Actions (`99-guardian-*` Reversible) |
+| :--- | :--- | :--- | :--- |
+| **`PLOG-01`..`04`** | Forensic Telemetry & Retention | Tier 1 / Tier 2 / Opt | Persistent `journald` (`512M` / 12-mo) + `logrotate` (`52` wks); Tier 2 `auditd` `execve`/identity/`sudo`/kernel rules; secret-safe shell transcript OFF by default |
+| **`PPER-01`..`02`** | Shell Integrity & Umask | Tier 1 | `umask 027` drop-in (`/etc/profile.d/99-guardian-umask.sh`); admin-owned SHA-256 baseline hashing `~/.bashrc`, `~/.zshrc`, `~/.profile`, `~/.bash_profile` |
+| **`PNET-01`..`04`** | Wireless, Broadcast & Firewall | Tier 1 / Tier 2 | `NetworkManager` MAC randomization; `systemd-resolved` `LLMNR=no` & `MulticastDNS=no`; default-deny inbound firewall (`ufw`/`nftables`/`socketfilterfw`); conditional `sshd` hardening |
+| **`PEXP-01`..`03`** | Kernel & Platform Security | Tier 1 / Tier 2 | Independent Tier 1 & Tier 2 `sysctl` drop-ins (`ptrace_scope=1`, `dmesg_restrict=1`, `kptr_restrict=2`, `unprivileged_bpf_disabled=1`); read-only LSM/SIP/Gatekeeper/FileVault audit |
+| **`PFOR-01`..`02`** | Timeline & FDE Readiness | Tier 1 / Tier 2 | Read-only NTP clock-sync (`timedatectl`/`chronyc`/`sntp`), full-disk encryption (LUKS / FileVault), and `/var/log/guardian-dfir` permission audits |
+
+### Phase 4 — Access-Gated Distribution, SHA-256 Integrity & Guardian Feedback Loop
+* **OS-Segmented Release Kit & Checksum Verification:** [`README.md`](../README.md), [`New-GuardianReleaseBundle.ps1`](../release/New-GuardianReleaseBundle.ps1), and deterministic [`SHA256SUMS.txt`](../SHA256SUMS.txt) organize clean deliverables into OS-specific bundles (**Windows 11**, **POSIX Linux & macOS**, **Mobile iOS & Android**, and **Leadership Briefings**), excluding `baseline-import/` and `scratch/`. Guardians verify every downloaded file or `.zip` bundle locally via `Get-FileHash` (Windows) or `shasum -a 256` (Linux/macOS).
+* **Permanent Access-Gated Showcase Policy ([`website/`](../website/README.md)):** Deploys the static advocacy portal behind `PBKDF2-HMAC-SHA256` (`600,000` iter) + `AES-256-GCM` client-side encryption with strict `noindex, nofollow` metadata and `robots.txt` `Disallow: /`. Keeping scripts readable inside the decrypted bundle (never Base64-wrapped or obfuscated) avoids AV/EDR false positives and preserves Guardian trust, while the cryptographic gate blocks automated AI recon harvesting on the open web.
+* **Zero-Server Guardian Feedback Loop (`#/feedback`):** Distinctly styled `Feedback` links appear at the bottom of every page and alongside every individual script/bundle download row. Links pre-populate the source asset or page context and draft submissions locally via `mailto:` (with 1-click clipboard copy fallbacks for guest/unconfigured computers)—maintaining zero third-party telemetry and reminding Guardians never to submit personal identifiers or DoD system details.

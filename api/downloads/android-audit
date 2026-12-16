@@ -1,0 +1,392 @@
+<#
+.SYNOPSIS
+    Non-Root Read-Only Android Posture Auditor (MOB-15 / Phase 3 V1).
+    Windows PowerShell 5.1 compatible. Zero device mutations; zero rooting.
+
+.DESCRIPTION
+    Connects temporarily over USB to a personally owned Android endpoint using
+    locally staged Google platform-tools (adb.exe) and executes strictly read-only
+    queries (getprop, settings get, dumpsys telephony.registry, pm list packages -3,
+    dumpsys trust). Emits JSON and Markdown scorecards matching Phase 1's format.
+    Always prompts the Guardian to turn USB Debugging OFF immediately afterward.
+
+    Supports -MockDumpFile for offline CI/verification without a phone attached.
+
+.PARAMETER AdbPath
+    Optional explicit path to adb.exe. Defaults to PATH or mobile-playbooks\bin\platform-tools\adb.exe.
+
+.PARAMETER DeviceSerial
+    Optional Android device serial when multiple devices are attached.
+
+.PARAMETER ReportDir
+    Output directory for timestamped JSON and Markdown scorecards.
+
+.PARAMETER MockDumpFile
+    Optional JSON snapshot file for offline testing without live hardware.
+
+    ZERO SELF-ROOTING / ZERO BRICKING / NON-DESTRUCTIVE SAFETY CONTRACT:
+    This script NEVER invokes adb root, unroot, remount, reboot, sideload, flash,
+    erase, format, fastboot, install, uninstall, push, or any settings put / pm modify
+    verb. It is structurally incapable of rooting, bootloader-unlocking, or bricking a device.
+
+.PARAMETER VerifyReadOnlyContract
+    Runs a fast self-test proving Invoke-AdbReadOnly blocks mutating/rooting/flashing
+    ADB verbs without touching any connected hardware.
+
+.PARAMETER PassThru
+    Returns the structured report object to the PowerShell pipeline.
+#>
+[CmdletBinding()]
+param(
+    [string]$AdbPath,
+    [string]$DeviceSerial,
+    [string]$ReportDir,
+    [string]$MockDumpFile,
+    [switch]$VerifyReadOnlyContract,
+    [switch]$PassThru
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+function Write-Utf8NoBom {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    $parent = Split-Path -Path $Path -Parent
+    if ($parent -and (-not (Test-Path -LiteralPath $parent))) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($Path, $Content, $enc)
+}
+
+function New-MobileAuditResult {
+    param(
+        [Parameter(Mandatory = $true)][string]$CheckId,
+        [Parameter(Mandatory = $true)][string]$Title,
+        [Parameter(Mandatory = $true)][string]$Status,
+        [Parameter(Mandatory = $true)][string]$CurrentState,
+        [Parameter(Mandatory = $true)][string]$TargetState,
+        [Parameter(Mandatory = $true)][string]$Message
+    )
+    return [PSCustomObject]@{
+        CheckId      = $CheckId
+        Title        = $Title
+        Status       = $Status
+        CurrentState = $CurrentState
+        TargetState  = $TargetState
+        Message      = $Message
+    }
+}
+
+function Resolve-GuardianAdbPath {
+    param([string]$RequestedPath, [string]$PlaybookRoot)
+
+    if (-not [string]::IsNullOrWhiteSpace($RequestedPath)) {
+        if (Test-Path -LiteralPath $RequestedPath) { return $RequestedPath }
+        return $null
+    }
+
+    $staged = Join-Path $PlaybookRoot 'bin\platform-tools\adb.exe'
+    if (Test-Path -LiteralPath $staged) { return $staged }
+
+    $cmd = Get-Command -Name 'adb.exe' -ErrorAction SilentlyContinue
+    if ($cmd -and $cmd.Source) { return $cmd.Source }
+
+    return $null
+}
+
+function Invoke-AdbReadOnly {
+    <#
+    .SYNOPSIS
+        Executes strictly read-only ADB queries. Rejects any top-level verb outside
+        devices/shell and any shell verb outside read-only inspection queries, making
+        self-rooting, bootloader changes, or bricking impossible through this wrapper.
+    #>
+    param(
+        [Parameter(Mandatory = $true)][string]$ExePath,
+        [Parameter(Mandatory = $true)][string[]]$Arguments
+    )
+
+    $joined = ($Arguments -join ' ').Trim()
+
+    # Strip optional '-s <serial>' prefix before evaluating the top-level ADB command verb.
+    $topIdx = 0
+    if ($Arguments.Count -ge 2 -and $Arguments[0] -eq '-s') {
+        $topIdx = 2
+    }
+    $topVerb = if ($topIdx -lt $Arguments.Count) { [string]$Arguments[$topIdx] } else { '' }
+    $allowedTopVerbs = @('devices', 'shell')
+    if ($topVerb -notin $allowedTopVerbs) {
+        throw "Blocked non-read-only ADB command '$topVerb' in '$joined'. Only 'devices' and read-only 'shell' are permitted."
+    }
+
+    if ($topVerb -eq 'shell') {
+        $shellSub = if (($topIdx + 1) -lt $Arguments.Count) { [string]$Arguments[$topIdx + 1] } else { '' }
+        $allowedShellVerbs = @('getprop', 'settings', 'dumpsys', 'pm')
+        if ($shellSub -notin $allowedShellVerbs) {
+            throw "Blocked non-allowlisted ADB shell verb '$shellSub'. Strictly read-only queries allowed."
+        }
+        if ($shellSub -eq 'settings' -and (($topIdx + 2) -ge $Arguments.Count -or $Arguments[$topIdx + 2] -ne 'get')) {
+            throw "Blocked non-read-only settings verb in '$joined'. Only 'settings get' is allowed."
+        }
+        if ($shellSub -eq 'pm' -and (($topIdx + 2) -ge $Arguments.Count -or $Arguments[$topIdx + 2] -ne 'list')) {
+            throw "Blocked non-read-only pm verb in '$joined'. Only 'pm list' is allowed."
+        }
+        if ($shellSub -eq 'dumpsys') {
+            $dumpSvc = if (($topIdx + 2) -lt $Arguments.Count) { [string]$Arguments[$topIdx + 2] } else { '' }
+            if ($dumpSvc -notin @('telephony.registry', 'trust')) {
+                throw "Blocked non-allowlisted dumpsys service '$dumpSvc' in '$joined'."
+            }
+        }
+    }
+
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $raw = & $ExePath @Arguments 2>&1 | ForEach-Object { [string]$_ }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+
+    return [PSCustomObject]@{
+        ExitCode = $code
+        Output   = ($raw -join "`n").Trim()
+    }
+}
+
+if ($VerifyReadOnlyContract) {
+    $blockedTests = @(
+        @('root'),
+        @('remount'),
+        @('reboot', 'bootloader'),
+        @('sideload', 'ota.zip'),
+        @('-s', 'TESTSERIAL', 'install', 'app.apk'),
+        @('-s', 'TESTSERIAL', 'shell', 'su', '-c', 'id'),
+        @('-s', 'TESTSERIAL', 'shell', 'settings', 'put', 'global', 'private_dns_mode', 'off'),
+        @('-s', 'TESTSERIAL', 'shell', 'pm', 'uninstall', 'com.example.app'),
+        @('-s', 'TESTSERIAL', 'shell', 'dumpsys', 'battery')
+    )
+    foreach ($bt in $blockedTests) {
+        $wasBlocked = $false
+        try {
+            [void](Invoke-AdbReadOnly -ExePath 'adb.exe' -Arguments $bt)
+        }
+        catch {
+            $wasBlocked = $true
+        }
+        if (-not $wasBlocked) {
+            throw "Safety contract failure: disallowed ADB args passed guard: $($bt -join ' ')"
+        }
+    }
+    Write-Host ("Read-Only Anti-Root Contract Verified ({0} disallowed command patterns blocked)." -f $blockedTests.Count) -ForegroundColor Green
+    exit 0
+}
+
+$playbookRoot = Split-Path -Path $PSScriptRoot -Parent
+$repoRoot = Split-Path -Path $playbookRoot -Parent
+$timestamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
+
+if ([string]::IsNullOrWhiteSpace($ReportDir)) {
+    $scratchDir = Join-Path $repoRoot 'scratch'
+    $ReportDir = if (Test-Path -LiteralPath $scratchDir) { Join-Path $scratchDir 'mobile-reports' } else { Join-Path $env:TEMP 'Guardian-Mobile-Reports' }
+}
+
+$results = New-Object System.Collections.Generic.List[object]
+$telemetry = $null
+$preStatus = 'READY'
+$deviceLabel = 'Unknown'
+
+if (-not [string]::IsNullOrWhiteSpace($MockDumpFile)) {
+    if (-not (Test-Path -LiteralPath $MockDumpFile)) {
+        throw "Mock dump file not found: $MockDumpFile"
+    }
+    $telemetry = Get-Content -LiteralPath $MockDumpFile -Raw | ConvertFrom-Json
+    $deviceLabel = if ($telemetry.DeviceModel) { [string]$telemetry.DeviceModel } else { 'MockAndroidDevice' }
+}
+else {
+    $resolvedAdb = Resolve-GuardianAdbPath -RequestedPath $AdbPath -PlaybookRoot $playbookRoot
+    if (-not $resolvedAdb) {
+        $preStatus = 'ADB_NOT_STAGED'
+        $results.Add((New-MobileAuditResult -CheckId 'ADB-00' -Title 'Platform-Tools Availability' -Status 'ADB_NOT_STAGED' -CurrentState 'adb.exe not found' -TargetState 'Google platform-tools staged locally or on PATH' -Message 'Skipped hardware audit (refuses silent binary downloads). Stage official Google adb.exe under mobile-playbooks\bin\platform-tools\ or add to PATH.'))
+    }
+    else {
+        $devOut = Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments @('devices')
+        $devLines = @($devOut.Output -split "`r?`n" | Where-Object { $_ -match '^(\S+)\s+device$' })
+        if (@($devLines).Count -eq 0) {
+            $preStatus = 'NO_DEVICE_CONNECTED'
+            $results.Add((New-MobileAuditResult -CheckId 'ADB-00' -Title 'Target Device Connection' -Status 'NO_DEVICE_CONNECTED' -CurrentState '0 authorized USB devices' -TargetState '1 authorized personal Android device' -Message 'Connect personal Android device, enable USB Debugging temporarily, accept PC RSA prompt, re-run audit, then immediately disable USB Debugging.'))
+        }
+        else {
+            $targetSerial = if (-not [string]::IsNullOrWhiteSpace($DeviceSerial)) { $DeviceSerial.Trim() } else { ($devLines[0] -split '\s+')[0] }
+            $baseArgs = @('-s', $targetSerial, 'shell')
+            $deviceLabel = $targetSerial
+
+            $getProp = {
+                param([string]$PropName)
+                return (Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments ($baseArgs + @('getprop', $PropName))).Output
+            }
+            $getSetting = {
+                param([string]$Ns, [string]$Key)
+                $val = (Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments ($baseArgs + @('settings', 'get', $Ns, $Key))).Output
+                if ($val -eq 'null') { return '' }
+                return $val
+            }
+
+            $telOut = (Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments ($baseArgs + @('dumpsys', 'telephony.registry'))).Output
+            $pkgsOut = (Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments ($baseArgs + @('pm', 'list', 'packages', '-3'))).Output
+            $trustOut = (Invoke-AdbReadOnly -ExePath $resolvedAdb -Arguments ($baseArgs + @('dumpsys', 'trust'))).Output
+            $pkgCount = @($pkgsOut -split "`r?`n" | Where-Object { $_ -match '^package:' }).Count
+
+            $telemetry = [PSCustomObject]@{
+                DeviceModel                    = & $getProp 'ro.product.model'
+                AndroidRelease                 = & $getProp 'ro.build.version.release'
+                SecurityPatch                  = & $getProp 'ro.build.version.security_patch'
+                BuildTags                      = & $getProp 'ro.build.tags'
+                Debuggable                     = & $getProp 'ro.debuggable'
+                PrivateDnsMode                 = & $getSetting 'global' 'private_dns_mode'
+                PrivateDnsSpecifier            = & $getSetting 'global' 'private_dns_specifier'
+                AdvancedProtectionEnabled      = & $getSetting 'secure' 'advanced_protection_enabled'
+                VerifierVerifyAdbInstalls      = & $getSetting 'global' 'verifier_verify_adb_installs'
+                InstallNonMarketApps           = & $getSetting 'global' 'install_non_market_apps'
+                TelephonyRegistryExcerpt       = $telOut
+                WifiNetworksNotifyOn           = & $getSetting 'global' 'wifi_networks_available_notification_on'
+                WifiScanAlwaysEnabled          = & $getSetting 'global' 'wifi_scan_always_enabled'
+                BleScanAlwaysEnabled           = & $getSetting 'global' 'ble_scan_always_enabled'
+                ThirdPartyPackageCount         = $pkgCount
+                TrustDumpExcerpt               = $trustOut
+            }
+            if ($telemetry.DeviceModel) { $deviceLabel = "$($telemetry.DeviceModel) ($targetSerial)" }
+        }
+    }
+}
+
+if ($null -ne $telemetry) {
+    # --- ADB-01: Non-Root Build & Patch Posture ---
+    $tags = [string]$telemetry.BuildTags
+    $dbg = [string]$telemetry.Debuggable
+    $patchStr = [string]$telemetry.SecurityPatch
+    $osRel = [string]$telemetry.AndroidRelease
+    $isReleaseKeys = ($tags -match 'release-keys')
+    $notDebuggable = ($dbg -eq '0')
+    $patchStale = $false
+    if ($patchStr -match '^(\d{4})-(\d{2})-(\d{2})$') {
+        $patchDate = [datetime]::ParseExact($patchStr, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        if (((Get-Date) - $patchDate).TotalDays -gt 120) { $patchStale = $true }
+    }
+    $st01 = if (-not $isReleaseKeys -or (-not $notDebuggable)) { 'DRIFT' } elseif ($patchStale -or [string]::IsNullOrWhiteSpace($patchStr)) { 'WARN' } else { 'PASS' }
+    $msg01 = "Android=$osRel, Patch=$patchStr, Tags=$tags, ro.debuggable=$dbg."
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-01' -Title 'Non-Root Integrity & Patch Currency' -Status $st01 -CurrentState "Debuggable=$dbg, Patch=$patchStr" -TargetState 'release-keys, Debuggable=0, recent patch' -Message $msg01))
+
+    # --- ADB-02: Encrypted Private DNS (DoT) ---
+    $dnsMode = [string]$telemetry.PrivateDnsMode
+    $dnsHost = [string]$telemetry.PrivateDnsSpecifier
+    $dnsOk = ($dnsMode -ieq 'hostname') -and (-not [string]::IsNullOrWhiteSpace($dnsHost))
+    $st02 = if ($dnsOk) { 'PASS' } else { 'DRIFT' }
+    $msg02 = if ($dnsOk) { "Private DNS active (hostname='$dnsHost')." } else { "Private DNS weak/off (mode='$dnsMode', specifier='$dnsHost'); set Private DNS hostname (e.g. dns.quad9.net)." }
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-02' -Title 'Encrypted Private DNS (DoT)' -Status $st02 -CurrentState "Mode=$dnsMode, Host=$dnsHost" -TargetState 'Mode=hostname + trusted resolver' -Message $msg02))
+
+    # --- ADB-03: Advanced Protection & APK Sideload Guards ---
+    $advProt = [string]$telemetry.AdvancedProtectionEnabled
+    $verifier = [string]$telemetry.VerifierVerifyAdbInstalls
+    $nonMarket = [string]$telemetry.InstallNonMarketApps
+    $advOn = ($advProt -eq '1')
+    $apkSafe = ($nonMarket -ne '1') -and ($verifier -ne '0')
+    $st03 = if ($advOn -and $apkSafe) { 'PASS' } elseif (-not $apkSafe) { 'DRIFT' } else { 'WARN' }
+    $msg03 = "AdvancedProtection=$advProt, VerifyAdbInstalls=$verifier, InstallNonMarketApps=$nonMarket."
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-03' -Title 'Advanced Protection & APK Hygiene' -Status $st03 -CurrentState "AdvProt=$advProt, NonMarket=$nonMarket" -TargetState 'AdvProt=1 (Tier 2), NonMarket!=1' -Message $msg03))
+
+    # --- ADB-04: Cellular Baseband 2G Restriction Check ---
+    # OEM/carrier telephony dumps vary; inspect explicit 2G indicators gracefully without false positives.
+    $telText = [string]$telemetry.TelephonyRegistryExcerpt
+    $st04 = 'MANUAL_CHECK'
+    $cur04 = 'OEM telemetry ambiguous'
+    $msg04 = 'Verify Allow 2G = OFF manually in Settings > SIMs/Mobile networks (OEM masks bitmask from non-root shell).'
+    if ($telText -match '(?i)(allow_?2g|2g_enabled)\s*[:=]\s*false|2GDisabled=true|mAllowedNetworkTypes.*?(?:NR\|LTE|LTE_ONLY)\b') {
+        $st04 = 'PASS'
+        $cur04 = '2G disabled in telephony state'
+        $msg04 = 'Telephony dump indicates legacy 2G radio fallback is restricted.'
+    }
+    elseif ($telText -match '(?i)(allow_?2g|2g_enabled)\s*[:=]\s*true|2GEnabled=true') {
+        $st04 = 'DRIFT'
+        $cur04 = '2G fallback enabled'
+        $msg04 = 'Telephony state shows 2G enabled; turn Allow 2G OFF in Network/SIM settings.'
+    }
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-04' -Title 'Cellular 2G Fallback Restriction' -Status $st04 -CurrentState $cur04 -TargetState '2G Disabled (LTE/5G only)' -Message $msg04))
+
+    # --- ADB-05: Background Wi-Fi / BLE Scanning & Open-Network Prompts ---
+    $wNotify = [string]$telemetry.WifiNetworksNotifyOn
+    $wScan = [string]$telemetry.WifiScanAlwaysEnabled
+    $bScan = [string]$telemetry.BleScanAlwaysEnabled
+    $scanBad = New-Object System.Collections.Generic.List[string]
+    if ($wNotify -eq '1') { $scanBad.Add('wifi_networks_notify=1') }
+    if ($wScan -eq '1') { $scanBad.Add('wifi_scan_always=1') }
+    if ($bScan -eq '1') { $scanBad.Add('ble_scan_always=1') }
+    $st05 = if (@($scanBad).Count -eq 0) { 'PASS' } else { 'DRIFT' }
+    $msg05 = if (@($scanBad).Count -eq 0) { 'Public Wi-Fi notifications and always-on Wi-Fi/BLE background scanning disabled.' } else { "Enabled exposure flags: $($scanBad -join ', ')." }
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-05' -Title 'Wireless & BLE Background Scan Hygiene' -Status $st05 -CurrentState "Notify=$wNotify, WifiScan=$wScan, BleScan=$bScan" -TargetState 'All background scan/notify flags = 0' -Message $msg05))
+
+    # --- ADB-06: Third-Party App Footprint & User CA Trust Store ---
+    $appCount = [int]$telemetry.ThirdPartyPackageCount
+    $trustText = [string]$telemetry.TrustDumpExcerpt
+    $hasUserCa = ($trustText -match '(?i)UserAddedCAs\s*[:=]\s*[1-9]\d*|USER_CA_INSTALLED=true')
+    $st06 = if ($hasUserCa) { 'WARN' } elseif ($appCount -gt 120) { 'WARN' } else { 'PASS' }
+    $msg06 = "ThirdPartyApps=$appCount, UnexpectedUserCA=$hasUserCa."
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-06' -Title 'App Minimalism & CA Trust Audit' -Status $st06 -CurrentState "Apps=$appCount, UserCA=$hasUserCa" -TargetState 'Minimal third-party apps, 0 unexpected user CAs' -Message $msg06))
+
+    # --- ADB-07: Mandatory Post-Audit USB Debugging Teardown Reminder ---
+    $results.Add((New-MobileAuditResult -CheckId 'ADB-07' -Title 'Disable USB Debugging Teardown' -Status 'WARN' -CurrentState 'Audit ran via USB Debugging / Mock' -TargetState 'USB Debugging OFF & Authorizations Revoked' -Message 'ACTION REQUIRED: Turn Developer Options > USB Debugging OFF and tap Revoke USB debugging authorizations immediately after this audit.'))
+}
+
+$summary = [ordered]@{
+    PASS                = @($results | Where-Object { $_.Status -eq 'PASS' }).Count
+    WARN                = @($results | Where-Object { $_.Status -eq 'WARN' }).Count
+    DRIFT               = @($results | Where-Object { $_.Status -eq 'DRIFT' }).Count
+    MANUAL_CHECK        = @($results | Where-Object { $_.Status -eq 'MANUAL_CHECK' }).Count
+    ADB_NOT_STAGED      = @($results | Where-Object { $_.Status -eq 'ADB_NOT_STAGED' }).Count
+    NO_DEVICE_CONNECTED = @($results | Where-Object { $_.Status -eq 'NO_DEVICE_CONNECTED' }).Count
+}
+
+$reportObj = [ordered]@{
+    GeneratedAtUtc    = (Get-Date).ToUniversalTime().ToString('o')
+    Suite             = 'Guardian Phase 3 V1 Android Read-Only Auditor'
+    AntiBrickContract = 'STRICT_READ_ONLY_NON_ROOT'
+    Device            = $deviceLabel
+    PreStatus         = $preStatus
+    Summary           = $summary
+    Results           = $results
+}
+
+$jsonPath = Join-Path $ReportDir ("guardian-android-audit-{0}.json" -f $timestamp)
+$mdPath = Join-Path $ReportDir ("guardian-android-audit-{0}.md" -f $timestamp)
+Write-Utf8NoBom -Path $jsonPath -Content ($reportObj | ConvertTo-Json -Depth 6)
+
+$mdLines = New-Object System.Collections.Generic.List[string]
+$mdLines.Add('# Guardian Android Read-Only Posture Report')
+$mdLines.Add('')
+$mdLines.Add("* **Generated (UTC):** $($reportObj.GeneratedAtUtc)")
+$mdLines.Add("* **Safety Contract:** ``$($reportObj.AntiBrickContract)`` (Zero rooting, flashing, or OS mutations; non-destructive)")
+$mdLines.Add("* **Target Device:** $deviceLabel")
+$mdLines.Add("* **Status:** PASS=$($summary.PASS), DRIFT=$($summary.DRIFT), WARN=$($summary.WARN), MANUAL=$($summary.MANUAL_CHECK)")
+$mdLines.Add('')
+$mdLines.Add('| Check | Title | Status | Current | Target | Detail |')
+$mdLines.Add('| :--- | :--- | :--- | :--- | :--- | :--- |')
+foreach ($r in $results) {
+    $mdLines.Add("| ``$($r.CheckId)`` | $($r.Title) | **$($r.Status)** | $($r.CurrentState) | $($r.TargetState) | $($r.Message) |")
+}
+Write-Utf8NoBom -Path $mdPath -Content ($mdLines -join "`r`n")
+
+Write-Host "=== Guardian Android Read-Only Audit ($preStatus) ===" -ForegroundColor Cyan
+foreach ($r in $results) {
+    Write-Host ("  [{0}] {1} - {2}: {3}" -f $r.Status, $r.CheckId, $r.Title, $r.Message)
+}
+Write-Host ("Reports written to: {0}" -f $ReportDir) -ForegroundColor Gray
+
+if ($PassThru) {
+    return [PSCustomObject]@{
+        Report   = $reportObj
+        JsonPath = $jsonPath
+        MdPath   = $mdPath
+    }
+}
+exit 0

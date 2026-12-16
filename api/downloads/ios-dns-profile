@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Top-Level Personal / BYOD Mobile Configuration Profile -->
+    <key>PayloadDescription</key>
+    <string>Configures system-wide Encrypted DNS (Quad9 DNS-over-HTTPS) for personally owned iOS endpoints. Install BEFORE turning on Lockdown Mode.</string>
+    <key>PayloadDisplayName</key>
+    <string>Guardian Encrypted DNS (Quad9 DoH)</string>
+    <key>PayloadIdentifier</key>
+    <string>org.guardian-hygiene.encrypted-dns-quad9</string>
+    <key>PayloadOrganization</key>
+    <string>Guardian Personal Cyber Hygiene Baseline (UNCLASSIFIED / BYOD Only)</string>
+    <key>PayloadRemovalDisallowed</key>
+    <false/>
+    <key>PayloadType</key>
+    <string>Configuration</string>
+    <key>PayloadUUID</key>
+    <string>9F4A2C1E-7B83-4D6A-9E21-5C84A1B730D2</string>
+    <key>PayloadVersion</key>
+    <integer>1</integer>
+
+    <key>PayloadContent</key>
+    <array>
+        <dict>
+            <key>PayloadType</key>
+            <string>com.apple.dnsSettings.managed</string>
+            <key>PayloadDisplayName</key>
+            <string>Encrypted DNS (Quad9 HTTPS)</string>
+            <key>PayloadIdentifier</key>
+            <string>org.guardian-hygiene.dns.3C7E91B4-2A58-4F19-A6D0-8B4E12C957F4</string>
+            <key>PayloadUUID</key>
+            <string>3C7E91B4-2A58-4F19-A6D0-8B4E12C957F4</string>
+            <key>PayloadVersion</key>
+            <integer>1</integer>
+            <key>ServerName</key>
+            <string>Quad9 Encrypted DNS (DoH)</string>
+            <key>DNSSettings</key>
+            <dict>
+                <key>DNSProtocol</key>
+                <string>HTTPS</string>
+                <key>ServerURL</key>
+                <string>https://dns.quad9.net/dns-query</string>
+                <!-- Explicit resolver IPs prevent DNS bootstrap loops before DoH connects -->
+                <key>ServerAddresses</key>
+                <array>
+                    <string>9.9.9.9</string>
+                    <string>149.112.112.112</string>
+                    <string>2620:fe::fe</string>
+                    <string>2620:fe::9</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>
