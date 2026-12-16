@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Unified POSIX.1 (Linux & macOS) Personal Endpoint Hardening & SANS FOR508 /
+# GIAC GCFA Orchestrator. Defaults strictly to read-only --mode audit.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+MODE="audit"
+PROFILE="standard"
+DEVICE_ROLE="auto"
+MODULES="all"
+ROLLBACK_SCOPE="all"
+GUARDIAN_ROOT_DIR="/"
+REPORT_DIR=""
+GUARDIAN_SNAPSHOT_DIR=""
+ALLOW_DOMAIN_LAB="false"
+
+usage() {
+    cat <<'EOF'
+Usage: guardian-posix-harden.sh [OPTIONS]
+  --mode <audit|dryrun|apply|verify|rollback>   Default: audit (read-only)
+  --profile <standard|for508full>               Default: standard
+  --role <auto|desktop|laptop>                  Default: auto
+  --modules <all|logging,shell,network,kernel,forensics>
+  --rollback-scope <all|tier1|tier2>            Default: all
+  --root-dir <path>                             Default: / (sandbox tests use temp dir)
+  --report-dir <path>                           Output directory for JSON/MD scorecards
+  --snapshot-dir <path>                         Snapshot directory for rollback state
+  --allow-domain-lab                            Permits non-.mil lab domain hosts
+  -h, --help                                    Show this help
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --mode)           MODE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --profile)        PROFILE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --role)           DEVICE_ROLE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --modules)        MODULES="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --rollback-scope) ROLLBACK_SCOPE="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]')"; shift 2 ;;
+        --root-dir)       GUARDIAN_ROOT_DIR="$2"; shift 2 ;;
+        --report-dir)     REPORT_DIR="$2"; shift 2 ;;
+        --snapshot-dir)   GUARDIAN_SNAPSHOT_DIR="$2"; shift 2 ;;
+        --allow-domain-lab) ALLOW_DOMAIN_LAB="true"; shift 1 ;;
+        -h|--help)        usage; exit 0 ;;
+        *)                printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 1 ;;
+    esac
+done
+
+case "$MODE" in
+    audit|dryrun|apply|verify|rollback) ;;
+    *) printf 'Invalid --mode: %s\n' "$MODE" >&2; exit 1 ;;
+esac
+case "$PROFILE" in
+    standard|for508full) ;;
+    *) printf 'Invalid --profile: %s\n' "$PROFILE" >&2; exit 1 ;;
+esac
+case "$ROLLBACK_SCOPE" in
+    all|tier1|tier2) ;;
+    *) printf 'Invalid --rollback-scope: %s\n' "$ROLLBACK_SCOPE" >&2; exit 1 ;;
+esac
+
+. "${SCRIPT_DIR}/lib/common.sh"
+
+OS_TYPE="$(guardian_detect_os)"
+EFFECTIVE_ROLE="$(guardian_detect_role "$DEVICE_ROLE")"
+RUN_TS="$(date '+%Y%m%d-%H%M%S')"
+
+if [ -z "$REPORT_DIR" ]; then
+    if [ -d "${REPO_ROOT}/scratch" ]; then
+        REPORT_DIR="${REPO_ROOT}/scratch/posix-reports"
+    else
+        REPORT_DIR="/tmp/guardian-posix-reports"
+    fi
+fi
+
+if [ -z "$GUARDIAN_SNAPSHOT_DIR" ]; then
+    if [ "${GUARDIAN_ROOT_DIR}" != "/" ]; then
+        GUARDIAN_SNAPSHOT_DIR="${GUARDIAN_ROOT_DIR%/}/etc/guardian-dfir/snapshots"
+    elif [ -d "${REPO_ROOT}/scratch" ]; then
+        GUARDIAN_SNAPSHOT_DIR="${REPO_ROOT}/scratch/posix-snapshots"
+    else
+        GUARDIAN_SNAPSHOT_DIR="/etc/guardian-dfir/snapshots"
+    fi
+fi
+
+# Enforce strict non-DoD policy boundary and elevation guard on live OS root (/).
+BOUNDARY_OUT=""
+if ! BOUNDARY_OUT="$(guardian_check_personal_boundary "$ALLOW_DOMAIN_LAB")"; then
+    if [ "$MODE" = "apply" ] || [ "$MODE" = "rollback" ]; then
+        printf 'SAFETY BLOCK: %s\n' "$BOUNDARY_OUT" >&2
+        exit 1
+    fi
+    guardian_add_result "PRE-01" "Preflight" "Core" "Personal / BYOD Policy Boundary" "WARN" "Blocked Context" "Non-DoD Personal Endpoint" "${BOUNDARY_OUT#*::}"
+else
+    guardian_add_result "PRE-01" "Preflight" "Core" "Personal / BYOD Policy Boundary" "PASS" "Personal/BYOD" "Non-DoD Personal Endpoint" "${BOUNDARY_OUT#*::}"
+fi
+
+if [ "${GUARDIAN_ROOT_DIR}" = "/" ] && { [ "$MODE" = "apply" ] || [ "$MODE" = "rollback" ]; } && ! guardian_is_root; then
+    printf "ERROR: Live --mode %s against '/' requires root privileges (sudo). Use --mode audit for read-only check.\n" "$MODE" >&2
+    exit 1
+fi
+
+. "${SCRIPT_DIR}/modules/01-logging.sh"
+. "${SCRIPT_DIR}/modules/02-shell-guard.sh"
+. "${SCRIPT_DIR}/modules/03-network-wifi.sh"
+. "${SCRIPT_DIR}/modules/04-kernel-credential.sh"
+. "${SCRIPT_DIR}/modules/05-forensic-readiness.sh"
+
+should_run_mod() {
+    local name="$1"
+    [ "$MODULES" = "all" ] && return 0
+    case ",${MODULES}," in
+        *",${name},"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+if should_run_mod "logging";   then run_module_logging   "$MODE" "$PROFILE" "$OS_TYPE" "$ROLLBACK_SCOPE"; fi
+if should_run_mod "shell";     then run_module_shell     "$MODE" "$PROFILE" "$OS_TYPE" "$ROLLBACK_SCOPE"; fi
+if should_run_mod "network";   then run_module_network   "$MODE" "$PROFILE" "$OS_TYPE" "$ROLLBACK_SCOPE" "$EFFECTIVE_ROLE"; fi
+if should_run_mod "kernel";    then run_module_kernel    "$MODE" "$PROFILE" "$OS_TYPE" "$ROLLBACK_SCOPE"; fi
+if should_run_mod "forensics"; then run_module_forensics "$MODE" "$PROFILE" "$OS_TYPE" "$ROLLBACK_SCOPE"; fi
+
+guardian_write_reports "$REPORT_DIR" "$RUN_TS" "$MODE" "$PROFILE" "$EFFECTIVE_ROLE" "$OS_TYPE"
+
+printf '\n=== Guardian POSIX.1 Hardening & FOR508 Suite ===\n'
+printf '  Mode: %s | Profile: %s | Role: %s | OS: %s | Modules: %s\n' "$MODE" "$PROFILE" "$EFFECTIVE_ROLE" "$OS_TYPE" "$MODULES"
+if [ "$MODE" = "rollback" ]; then
+    printf '  Rollback Scope: %s\n' "$ROLLBACK_SCOPE"
+fi
+printf '  JSON Report: %s\n' "$GUARDIAN_LAST_JSON"
+printf '  MD Report:   %s\n' "$GUARDIAN_LAST_MD"
+printf '  Summary: PASS=%d APPLIED=%d ROLLED_BACK=%d WOULD_APPLY=%d WARN=%d DRIFT=%d ERROR=%d\n' \
+    "$GUARDIAN_PASS" "$GUARDIAN_APPLIED" "$GUARDIAN_ROLLED_BACK" "$GUARDIAN_WOULD_APPLY" \
+    "$GUARDIAN_WARN" "$GUARDIAN_DRIFT" "$GUARDIAN_ERR"
+
+if [ "$GUARDIAN_ERR" -gt 0 ]; then
+    exit 1
+elif { [ "$MODE" = "audit" ] || [ "$MODE" = "verify" ]; } && [ "$GUARDIAN_DRIFT" -gt 0 ]; then
+    exit 2
+fi
+exit 0

@@ -1,0 +1,79 @@
+# Android Personal Endpoint Hardening Playbook (Version 1)
+
+> **Scope:** Personally Owned / BYOD Android Phones Only (**Android 14 – 16+**, Pixel & Samsung One UI)  
+> **Non-Scope:** **Never** modify DoD GFE Android devices or root personal phones  
+> **Hardware Impact:** `0%` battery/CPU overhead (**no rooting**, **no permanent background agents**)
+
+---
+
+## Tier 1 — Everyday Guardian Checklist (5-Minute Setup, Near-Zero Friction)
+
+Complete Steps 1–5 once; LTE/5G calls, data, messaging, banking, and navigation operate normally. *(Menu paths show **Pixel/Stock** -> **Samsung One UI** equivalents.)*
+
+### 1. Weekly Power-Cycle, Patches & Non-Root App Hygiene (`MOB-01`, `MOB-02`)
+* [ ] **Weekly Reboot:** Hold Power -> **Restart** once a week *(evicts memory-resident zero-click implants)*.
+* [ ] **OS & Play System Updates:**
+  * **Pixel:** `Settings > System > Software updates` (check both **System update** and **Google Play system update**).
+  * **Samsung:** `Settings > Software update` + `Settings > Security and privacy > Updates > Google Play system update`.
+* [ ] **Google Play Protect & Store Discipline:** Open **Google Play Store > Profile icon > Play Protect > Settings** -> turn **Scan apps with Play Protect** and **Improve harmful app detection** **ON**. Install apps from the official Google Play Store only *(disable *"Install unknown apps"* permissions across browsers/messengers)*.
+
+### 2. Cellular Baseband — Disable 2G (`MOB-05`)
+Legacy 2G lacks encryption and mutual authentication, enabling passive **IMSI-catchers (Stingrays)** and **"SMS Blaster"** fake base-station attacks.
+* [ ] **Pixel / Stock Android:** `Settings > Network & internet > SIMs > [Your Carrier SIM]` -> turn **Allow 2G** **OFF**.
+* [ ] **Samsung One UI:** `Settings > Connections > Mobile networks` -> turn **Allow 2G service** **OFF** *(if hidden by carrier firmware, see **Tier 2 Advanced Protection** or check `*#*#4636#*#*` carefully only on personal phones without mutating radio provisioning)*.
+
+### 3. Wi-Fi, Private DNS (DoT), Bluetooth & NFC (`MOB-06`, `MOB-08`, `MOB-09`, `MOB-10`)
+* [ ] **Encrypted Private DNS (`MOB-10`):**
+  * **Pixel:** `Settings > Network & internet > Private DNS` -> select **Private DNS provider hostname** -> enter `dns.quad9.net` *(or `security.cloudflare-dns.com`)*.
+  * **Samsung:** `Settings > Connections > More connection settings > Private DNS` -> select **Private DNS provider hostname** -> enter `dns.quad9.net`.
+* [ ] **Stop Auto-Connect & Public Wi-Fi Prompts (`MOB-08`, `MOB-09`):**
+  * In Wi-Fi **Network preferences / Intelligent Wi-Fi**: turn **Notify for public networks** and **Turn on Wi-Fi automatically** **OFF**; **Forget** unused hotel/airport/public SSIDs.
+  * Confirm per-network **Privacy / MAC address type** = **Use randomized MAC**.
+* [ ] **Idle Radios & Background Scans (`MOB-06`):**
+  * Turn **Bluetooth** and **NFC** **OFF** in Settings when idle *(verify Bluetooth is still off after toggling **Airplane Mode**)*.
+  * **Quick Share:** Set *"Who can share with you"* to **Your devices** or **Contacts only** *(never Everyone)*.
+  * Turn off **Wi-Fi scanning** & **Bluetooth scanning** under `Settings > Location > Location services` *(stops silent background beacon/probe leaks)*.
+
+### 4. Lock Screen, USB Safety & Theft Protection (`MOB-07`, `MOB-11`, `MOB-12`, `MOB-13`, `MOB-14`)
+* [ ] **Screen Lock & Notification Privacy (`MOB-11`):** Use a **6+ digit PIN** or passphrase; **Screen timeout** = `30 seconds`–`1 minute`; disable **Sensitive notifications on lock screen**.
+* [ ] **Theft & Offline Locks (`MOB-13`):** Under `Settings > Security & privacy > Device unlock > Theft protection` (or **Lost device protection**), turn on **Theft Detection Lock**, **Offline Device Lock**, and **Find My Device**. Set a **SIM PIN** + carrier account port-out PIN.
+* [ ] **USB Port Safety (`MOB-12`):** Avoid public USB charging ports (use a power-only wall adapter or USB data blocker); ensure locked USB data stays restricted.
+* [ ] **Location & Emergency Comms (`MOB-07`, `MOB-14`):** Audit `Settings > Privacy > Permission manager > Location` (**Only while app is in use** / **Don't allow**); keep vetted E2EE emergency comms patched with a **Registration Lock PIN**.
+
+---
+
+## Tier 2 — High-Threat Mode & Optional Non-Root PC Audit (`MOB-04`, `MOB-15`)
+
+### Android Advanced Protection Mode (`MOB-04`, Android 15 / 16+)
+* Navigate to `Settings > Security & privacy > Advanced protection` *(Pixel / supported Android 15–16 devices)*.
+* **What It Enforces:** System-wide **USB Protection** (power-only USB while locked), forced **2G disabled**, blocks insecure/unencrypted Wi-Fi auto-connect, blocks APK sideloading, enables **Intrusion Logging** & tighter Chrome/Google safety checks.
+* **Usability Trade-Off:** Cannot sideload APKs or plug into untrusted USB data hosts while locked; ideal for TDY/high-risk travel windows.
+
+### Optional Read-Only PC Posture Audit (`MOB-15` — Zero Rooting)
+Cyber/technical Guardians who want Phase 1-style JSON + Markdown verification scripting without rooting their phone can temporarily run [`Invoke-GuardianAndroidAudit.ps1`](../scripts/Invoke-GuardianAndroidAudit.ps1) over a trusted personal Windows 11 PC:
+
+1. **Pre-Condition:** Install official Google `platform-tools` (`adb.exe`) locally under `mobile-playbooks\bin\platform-tools\` or on your `PATH`. Temporarily enable **Developer Options > USB Debugging** on your phone and trust *only* your personal home PC fingerprint.
+2. **Execute Read-Only Audit:**
+   ```powershell
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\mobile-playbooks\scripts\Invoke-GuardianAndroidAudit.ps1
+   ```
+   *(Runs read-only `dumpsys telephony.registry`, `settings get`, `pm list packages -3`, and `dumpsys trust` queries—zero system mutations.)*
+3. **Mandatory Teardown (Critical OPSEC Step):**
+
+> [!CAUTION]
+> Immediately **turn USB Debugging OFF** (and tap **Revoke USB debugging authorizations**) under **Developer Options** when the audit completes so the physical USB port never remains exposed to lockscreen/host attacks.
+
+---
+
+## Guaranteed Non-Root / Non-Bricking Safety & Granular Undo Guide
+
+* **Why Nothing Here Can Root, Unlock, or Brick Your Phone:**
+  * All playbook steps use native Android Settings UI toggles (zero bootloader unlocking, zero OEM flashing, zero rooting).
+  * [`Invoke-GuardianAndroidAudit.ps1`](../scripts/Invoke-GuardianAndroidAudit.ps1) operates under an explicit `STRICT_READ_ONLY_NON_ROOT` contract enforced in code: it blocks `adb root`, `remount`, `fastboot`, `reboot bootloader`, `sideload`, `settings put`, `pm uninstall`, `install`, `push`, and all write verbs—making device rooting, corruption, or bricking impossible.
+* **Undo Tier 2 Only (`Advanced Protection` -> Keep Tier 1 Active):** Go to `Settings > Security & privacy > Advanced protection` -> turn **OFF** *(restores APK sideloading or locked USB data support if required for specialized workflows while preserving Private DNS, Disable 2G, Theft Detection Lock, and weekly reboot hygiene)*.
+* **Undo Specific Features Individually If Critical Functionality Is Impacted:**
+  * *Captive portal / hotel / unit Wi-Fi login fails to load?* -> Temporarily set `Private DNS` back to **Automatic** (do not leave on *Off* permanently) until authenticated, then return to `dns.quad9.net`.
+  * *Legacy rural/overseas carrier requires 2G voice fallback in an emergency?* -> Temporarily toggle **Allow 2G** **ON** under `SIMs / Mobile networks`, complete urgent communications, and turn **OFF** afterward.
+  * *Smartwatch / payment tap issue?* -> Toggle **Bluetooth** or **NFC** back **ON** as needed; leave **Background Wi-Fi/BLE Scanning** off under Location settings.
+
+*(Reference: [`MOBILE-CONTROL-MATRIX.md`](../MOBILE-CONTROL-MATRIX.md) | [`Travel-TDY-Quick-Card.md`](../Travel-TDY-Quick-Card.md))*
